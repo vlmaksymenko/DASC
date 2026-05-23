@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>C-UAS II · VDL Mobile Configuration</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c0a;--bg2:#0d1410;--grid:#0f1a14;--border:#1a2a1f;
+  --fg:#c8dfd0;--muted:#4a6b55;--dim:#1e2e24;
+  --acoustic:#ff8c00;
+  --radar:#00d4ff;
+  --engagement:#7aff9d;
+  --terminal:#d966ff;
+  --threat:#ff4444;
+  --c2:#ffd700;
+  --vdl-c2:#ffd700;
+  --vdl-radar:#00d4ff;
+  --vdl-launch:#a8ff5a;
+  --beacon:#e0ffe0;
+  --beacon-ok:rgba(122,255,157,0.18);
+  --beacon-warn:rgba(255,140,0,0.15);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg);color:var(--fg);font-family:'Barlow',sans-serif;min-height:100vh;}
+body{background-image:radial-gradient(ellipse at 15% 20%,rgba(255,140,0,.04),transparent 50%),radial-gradient(ellipse at 85% 80%,rgba(0,212,255,.04),transparent 50%);}
+.wrap{max-width:1220px;margin:0 auto;padding:22px 16px 50px;}
+
+header{margin-bottom:16px;}
+.eyebrow{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.25em;color:var(--muted);text-transform:uppercase;margin-bottom:5px;}
+h1{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:clamp(18px,3.2vw,34px);letter-spacing:.02em;line-height:1;text-transform:uppercase;}
+h1 .oa{color:var(--acoustic);}h1 .ob{color:var(--radar);}h1 .oc{color:var(--engagement);}
+.subtitle{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5;}
+.hint{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px;letter-spacing:.08em;}
+.hint .cy{color:var(--vdl-c2);} .hint .cb{color:var(--vdl-radar);} .hint .cg{color:var(--vdl-launch);}
+
+/* ── LAYOUT ── */
+/* Page scrolls normally. Sidebar sticks to viewport and scrolls independently. */
+.main{
+  display:grid;
+  grid-template-columns:1fr 275px;
+  gap:16px;
+  align-items:start;
+}
+@media(max-width:840px){.main{grid-template-columns:1fr;}}
+
+.canvas-wrap{
+  position:sticky;
+  top:12px;
+  aspect-ratio:1;
+  width:100%;
+  border:1px solid var(--border);
+  background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/40px 40px,
+             linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/40px 40px,var(--bg2);
+  border-radius:2px;
+  user-select:none;
+}
+.canvas-wrap svg{width:100%;height:100%;display:block;cursor:default;}
+.canvas-wrap svg.dragging{cursor:grabbing;}
+.corner-tag{position:absolute;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.1em;padding:5px 8px;pointer-events:none;}
+.tl{top:0;left:0;}.tr{top:0;right:0;}.bl{bottom:0;left:0;}.br{bottom:0;right:0;}
+
+.sidebar{
+  position:sticky;
+  top:0;
+  /* Use dvh (dynamic viewport height) with px fallback */
+  height:100vh;
+  height:100dvh;
+  overflow-y:scroll;
+  overflow-x:hidden;
+  display:flex;
+  flex-direction:column;
+  gap:11px;
+  padding:12px 3px 24px 0;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.15) transparent;
+  /* Prevent sidebar from stretching the grid row */
+  align-self:start;
+  /* Chrome/Safari scrollbar styling */
+}
+.sidebar::-webkit-scrollbar{width:4px;}
+.sidebar::-webkit-scrollbar-track{background:transparent;}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:2px;}
+.sidebar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.25);}
+
+/* ── COLLAPSIBLE PANELS ── */
+.panel{border:1px solid var(--border);background:rgba(255,255,255,.01);border-radius:2px;overflow:hidden;}
+.panel summary{
+  font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.18em;text-transform:uppercase;
+  padding:7px 10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:7px;
+  cursor:pointer;user-select:none;list-style:none;
+  position:relative;
+}
+.panel summary::-webkit-details-marker{display:none;}
+.panel summary::after{
+  content:'▾';
+  position:absolute;right:10px;
+  font-size:10px;color:var(--muted);
+  transition:transform .2s;
+}
+.panel[open] summary::after{transform:rotate(180deg);}
+.panel summary:hover::after{color:var(--fg);}
+.panel summary .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+.panel-body{
+  padding:10px;
+  display:flex;flex-direction:column;gap:8px;
+  max-height:320px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.1) transparent;
+}
+.panel-body::-webkit-scrollbar{width:3px;}
+.panel-body::-webkit-scrollbar-track{background:transparent;}
+.panel-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+
+/* Expanded panel body — no max-height limit */
+.panel.expanded .panel-body{max-height:none;}
+
+/* Expand button inside panel-body */
+.panel-expand-btn{
+  font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);background:transparent;border:1px solid var(--border);
+  padding:3px 6px;cursor:pointer;border-radius:2px;align-self:center;margin-top:2px;
+  transition:color .15s,border-color .15s;
+}
+.panel-expand-btn:hover{color:var(--fg);border-color:var(--muted);}
+
+/* vehicle position cards */
+.veh-grid{display:flex;flex-direction:column;gap:6px;}
+.veh-card{border:1px solid var(--border);border-radius:2px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;}
+.veh-card .veh-name{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;display:flex;align-items:center;gap:6px;}
+.veh-card .veh-icon{width:8px;height:8px;border-radius:1px;flex-shrink:0;}
+.veh-card .veh-coords{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);margin-top:1px;}
+.veh-card .veh-role{font-size:10px;color:var(--muted);margin-top:1px;line-height:1.4;}
+
+.ctrl-row{display:flex;flex-direction:column;gap:3px;}
+.ctrl-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;}
+.ctrl-label .val{font-size:11px;}
+input[type=range]{width:100%;}
+input[type=range].orange{accent-color:var(--acoustic);}
+input[type=range].blue{accent-color:var(--radar);}
+input[type=range].green{accent-color:var(--engagement);}
+input[type=range].purple{accent-color:var(--terminal);}
+input[type=range].red{accent-color:var(--threat);}
+
+.toggle-row{display:flex;flex-direction:column;gap:5px;}
+.toggle-item{display:flex;align-items:center;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:3px 0;}
+.toggle-item:hover{color:var(--fg);}
+.toggle-switch{width:26px;height:13px;border-radius:7px;border:1px solid var(--dim);position:relative;flex-shrink:0;}
+.toggle-switch::after{content:'';position:absolute;width:9px;height:9px;border-radius:50%;top:1px;left:1px;background:var(--muted);transition:transform .2s,background .2s;}
+.toggle-item.on .toggle-switch::after{transform:translateX(13px);}
+.toggle-item.on[data-layer=acoustic] .toggle-switch::after{background:var(--acoustic);}
+.toggle-item.on[data-layer=radar] .toggle-switch::after{background:var(--radar);}
+.toggle-item.on[data-layer=beacons] .toggle-switch::after{background:#b0ffb0;}
+.toggle-item.on[data-layer=engagement] .toggle-switch::after{background:var(--engagement);}
+.toggle-item.on[data-layer=terminal] .toggle-switch::after{background:var(--terminal);}
+.toggle-item.on[data-layer=threat] .toggle-switch::after{background:var(--threat);}
+
+.timeline{margin-top:14px;border:1px solid var(--border);border-radius:2px;overflow:hidden;}
+.timeline-head{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding:7px 12px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.01);}
+.timeline-body{padding:11px;}
+.tl-row{display:grid;grid-template-columns:68px 1fr 54px;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);}
+.tl-row:last-child{border-bottom:none;}
+.tl-phase{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.05em;}
+.tl-bar-wrap{position:relative;height:5px;background:var(--dim);border-radius:1px;}
+.tl-bar{position:absolute;left:0;top:0;height:100%;border-radius:1px;transition:width .3s ease;}
+.tl-time{font-family:'Share Tech Mono',monospace;font-size:10px;white-space:nowrap;text-align:right;}
+
+.stats{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);}}
+.stat{background:var(--bg2);padding:10px 11px;}
+.stat .k{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+.stat .v{font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:500;margin-top:2px;}
+.orange{color:var(--acoustic);}.blue{color:var(--radar);}.green{color:var(--engagement);}
+.purple{color:var(--terminal);}.yellow{color:var(--c2);}.red{color:var(--threat);}.lgreen{color:var(--vdl-launch);}
+
+.note{margin-top:14px;font-size:11px;color:var(--muted);line-height:1.6;border-left:2px solid var(--dim);padding:3px 0 3px 10px;}
+.note strong{color:var(--fg);font-weight:500;}
+
+/* comms lines legend */
+.legend{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 12px;border:1px solid var(--border);border-radius:2px;background:rgba(255,255,255,.01);}
+.legend-item{display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.leg-line{width:24px;height:2px;flex-shrink:0;}
+.leg-dash{width:24px;height:0;border-top:2px dashed;flex-shrink:0;opacity:.7;}
+
+@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes pulsef{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes pulses{0%,100%{opacity:.25}50%{opacity:.9}}
+.pulse{animation:pulse 2.4s ease-in-out infinite;}
+.pulsef{animation:pulsef 1.3s ease-in-out infinite;}
+.pulses{animation:pulses 3.5s ease-in-out infinite;}
+
+.lang-btn{position:fixed;top:12px;right:16px;z-index:999;font-family:'Share Tech Mono',monospace;
+  font-size:11px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--fg);background:var(--bg2);border:1px solid var(--border);
+  padding:5px 12px;cursor:pointer;border-radius:2px;transition:border-color .2s;}
+.lang-btn:hover{border-color:var(--engagement);color:var(--engagement);}
+</style>
+</head>
+<body>
+<button class="lang-btn" id="langBtn">🇺🇦 УКР</button>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><span data-i18n="eyebrow">▲ STRAYA B.V. · APOS C-UAS II · Sprint 1 — VDL Mobile Deployment</span></div>
+    <h1><span class="oa" data-i18n="h1_a">Acoustic</span> → <span class="ob" data-i18n="h1_r">Radar</span> → <span class="oc" data-i18n="h1_i">Intercept</span> · <span data-i18n="h1_rest">Three-Vehicle Mobile Configuration</span></h1>
+    <p class="subtitle"><span data-i18n="subtitle">Three VDL tactical vehicles: C2 command post · Radar unit · Interceptor launcher. Threat ingress from north ▼.</span></p>
+    <p class="hint">▸ <span data-i18n="hint_drag">Drag</span> <span class="cy">▲ <span data-i18n="hint_c2">C2 vehicle</span></span> · <span class="cb">◆ <span data-i18n="hint_radar">Radar units (VDL-R1…4)</span></span> · <span class="cg">◆ <span data-i18n="hint_launch">Launcher containers (VDL-L1…6)</span></span> <span data-i18n="hint_map">anywhere on the map</span>.</p>
+  </header>
+
+  <div class="main">
+    <div class="canvas-wrap">
+      <div class="corner-tag tl">N 52°18′ · E 4°46′</div>
+      <div class="corner-tag tr">C-UAS II · v4.0</div>
+      <div class="corner-tag bl" id="gridTag">GRID 10 KM</div>
+      <div class="corner-tag br"><span data-i18n="drag_repos">DRAG TO REPOSITION</span></div>
+      <svg id="svg" viewBox="-80 -80 160 160" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <div class="sidebar">
+
+      <!-- LAYER TOGGLES -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--fg)"></div><span data-i18n="ph_layers">LAYER VISIBILITY</span></summary>
+        <div class="panel-body">
+          <div class="toggle-row">
+            <div class="toggle-item on" data-layer="acoustic"><span><span data-i18n="lyr_acoustic">Acoustic (SkySense)</span></span><div class="toggle-switch"></div></div>
+            <div class="toggle-item on" data-layer="radar"><span><span data-i18n="lyr_radar">Radar (ContraDrone)</span></span><div class="toggle-switch"></div></div>
+            <div class="toggle-item on" data-layer="beacons"><span><span data-i18n="lyr_beacons">SNS Beacons (SineLink)</span></span><div class="toggle-switch"></div></div>
+            <div class="toggle-item on" data-layer="engagement"><span><span data-i18n="lyr_engagement">Engagement Zone</span></span><div class="toggle-switch"></div></div>
+            <div class="toggle-item on" data-layer="terminal"><span><span data-i18n="lyr_terminal">Terminal (Dremian)</span></span><div class="toggle-switch"></div></div>
+            <div class="toggle-item on" data-layer="threat"><span><span data-i18n="lyr_threat">Threat Corridor</span></span><div class="toggle-switch"></div></div>
+          </div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+      <!-- VDL VEHICLE POSITIONS -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--fg)"></div><span data-i18n="ph_vehicles">VDL VEHICLE POSITIONS</span></summary>
+        <div class="panel-body">
+          <div class="veh-grid">
+            <div class="veh-card">
+              <div class="veh-name"><div class="veh-icon" style="background:var(--vdl-c2);"></div><span data-i18n="veh_c2">VDL-1 · C2 COMMAND</span></div>
+              <div class="veh-coords" id="coord-c2">—</div>
+              <div class="veh-role"><span data-i18n="veh_c2_role">Commander + pilot station · SkyFortress C2 · SkyGuard · SkyMap · SineLink hub</span></div>
+            </div>
+            <div id="radar-veh-cards"></div>
+            <div id="launch-veh-cards"></div>
+          </div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+      <!-- ACOUSTIC -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--acoustic)"></div><span data-i18n="ph_acoustic">ACOUSTIC NETWORK</span></summary>
+        <div class="panel-body">
+          <!-- Mode toggle -->
+          <div style="display:flex;gap:4px;margin-bottom:8px;">
+            <button id="aModeCorridor" class="amode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--acoustic);background:rgba(255,140,0,.12);color:var(--acoustic);">▼ CORRIDOR</button>
+            <button id="aModeRing" class="amode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">○ FULL RING</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_det_rad">Detection radius</span></span><span class="val orange" id="aRadVal">1.5 km</span></div>
+            <input type="range" class="orange" id="aRad" min="0.5" max="3" step="0.1" value="1.5">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_dep_ring">Deployment ring</span></span><span class="val orange" id="aRingVal">45 km</span></div>
+            <input type="range" class="orange" id="aRing" min="10" max="70" step="1" value="45">
+          </div>
+          <div class="ctrl-row" id="corridorWidthRow">
+            <div class="ctrl-label"><span>Corridor width (°)</span><span class="val orange" id="aWidthVal">60°</span></div>
+            <input type="range" class="orange" id="aWidth" min="20" max="180" step="5" value="60">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_sensor_count">Sensor count</span></span><span class="val orange" id="aCountVal">12</span></div>
+            <input type="range" class="orange" id="aCount" min="2" max="100" step="1" value="12">
+          </div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.65;margin-top:6px;border-top:1px solid var(--border);padding-top:6px;" id="acousticAdvisory">—</div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+      <!-- RADAR -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--radar)"></div><span data-i18n="ph_radar">RADAR COVERAGE</span></summary>
+        <div class="panel-body">
+          <div style="display:flex;gap:4px;margin-bottom:8px;">
+            <button id="rModeCorridor" class="rmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">▼ CORRIDOR</button>
+            <button id="rModeRing" class="rmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--radar);background:rgba(0,212,255,.10);color:var(--radar);">○ RING</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Detection radius</span><span class="val blue" id="rRadVal">15 km</span></div>
+            <input type="range" class="blue" id="rRad" min="5" max="40" step="1" value="15">
+          </div>
+          <div class="ctrl-row" id="rCorridorWidthRow" style="display:none;">
+            <div class="ctrl-label"><span>Corridor width (°)</span><span class="val blue" id="rWidthVal">90°</span></div>
+            <input type="range" class="blue" id="rWidth" min="20" max="180" step="5" value="90">
+          </div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0 6px;border-bottom:1px solid var(--border);margin-bottom:6px;" id="radarOptAdvisory">—</div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_radar_count">Radar unit count</span></span><span class="val blue" id="rCountVal">4</span></div>
+            <input type="range" class="blue" id="rCount" min="1" max="6" step="1" value="4">
+          </div>
+          <div style="margin-top:4px;">
+            <button id="resetRadars" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#00d4ff;background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.25);padding:4px 8px;cursor:pointer;width:100%;"><span data-i18n="btn_reset">↺ RESET TO OPTIMAL RING</span></button>
+          </div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+      <!-- SNS BEACONS -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:#b0ffb0"></div><span data-i18n="ph_beacons">SNS BEACONS (SINELINK)</span></summary>
+        <div class="panel-body">
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0 6px;border-bottom:1px solid var(--border);margin-bottom:6px;" id="beaconOptAdvisory">—</div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_beacon_count">Beacon count</span></span><span class="val" style="color:#b0ffb0" id="bCountVal">8</span></div>
+            <input type="range" style="accent-color:#b0ffb0" id="bCount" min="3" max="12" step="1" value="8">
+          </div>
+          <div style="margin-top:4px;">
+            <button id="resetBeacons" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#b0ffb0;background:rgba(176,255,176,.06);border:1px solid rgba(176,255,176,.25);padding:4px 8px;cursor:pointer;width:100%;">↺ RESET TO OPTIMAL RING</button>
+          </div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;margin-top:4px;" id="beaconInfo">—</div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--engagement)"></div><span data-i18n="ph_engagement">ENGAGEMENT</span></summary>
+        <div class="panel-body">
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_max_range">Max intercept range</span></span><span class="val green" id="eRadVal">30 km</span></div>
+            <input type="range" class="green" id="eRad" min="10" max="40" step="1" value="30">
+          </div>
+          <div style="display:flex;gap:4px;margin-bottom:8px;margin-top:4px;">
+            <button id="lModeCorridor" class="lmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">▼ CORRIDOR</button>
+            <button id="lModeRing" class="lmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">○ RING</button>
+          </div>
+          <div class="ctrl-row" id="lCorridorWidthRow" style="display:none;">
+            <div class="ctrl-label"><span>Corridor width (°)</span><span class="val green" id="lWidthVal">90°</span></div>
+            <input type="range" class="green" id="lWidth" min="20" max="180" step="5" value="90">
+          </div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0 6px;border-bottom:1px solid var(--border);margin-bottom:6px;" id="launchOptAdvisory">—</div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_launch_count">Launcher count</span></span><span class="val green" id="lCountVal">4</span></div>
+            <input type="range" class="green" id="lCount" min="1" max="6" step="1" value="4">
+          </div>
+          <div style="margin-top:4px;">
+            <button id="resetLaunchers" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#7aff9d;background:rgba(122,255,157,.06);border:1px solid rgba(122,255,157,.25);padding:4px 8px;cursor:pointer;width:100%;">↺ RESET TO OPTIMAL RING</button>
+          </div>
+          <div class="ctrl-row" style="margin-top:6px;">
+            <div class="ctrl-label"><span><span data-i18n="lbl_term_rad">Terminal guidance radius</span></span><span class="val purple" id="tRadVal">1 km</span></div>
+            <input type="range" class="purple" id="tRad" min="0.5" max="8" step="0.5" value="1">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_i_speed">Interceptor speed</span></span><span class="val green" id="iSpeedVal">250 km/h</span></div>
+            <input type="range" class="green" id="iSpeed" min="100" max="600" step="10" value="250">
+          </div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+      <!-- THREAT -->
+      <details class="panel" open>
+        <summary><div class="dot" style="background:var(--threat)"></div><span data-i18n="ph_threat">THREAT PARAMETERS</span></summary>
+        <div class="panel-body">
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_tgt_speed">Target speed</span></span><span class="val red" id="speedVal">180 km/h</span></div>
+            <input type="range" class="red" id="speed" min="100" max="600" step="10" value="180">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_thr_az">Threat azimuth (primary)</span></span><span class="val red" id="threatAzVal">000° N</span></div>
+            <input type="range" class="red" id="threatAz" min="0" max="359" step="1" value="0">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span><span data-i18n="lbl_sim_tgt"><span data-i18n="stat_st">Simultaneous targets</span></span></span><span class="val red" id="simTargetsVal">1</span></div>
+            <input type="range" class="red" id="simTargets" min="1" max="8" step="1" value="1">
+          </div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.65;margin-top:6px;border-top:1px solid var(--border);padding-top:6px;" id="saturationAdvisory">—</div>
+          <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
+        </div>
+      </details>
+
+    </div>
+  </div>
+
+  <!-- COMMS LEGEND -->
+  <div class="legend">
+    <div class="legend-item"><div class="leg-line" style="background:rgba(255,215,0,.6)"></div><span data-i18n="leg_c2">C2 datalink (SineLink/MAVLink)</span></div>
+    <div class="legend-item"><div class="leg-dash" style="border-color:rgba(0,212,255,.6)"></div><span data-i18n="leg_radar">Radar track feed</span></div>
+    <div class="legend-item"><div class="leg-dash" style="border-color:rgba(168,255,90,.6)"></div><span data-i18n="leg_intercept">Intercept vector</span></div>
+    <div class="legend-item"><div class="leg-dash" style="border-color:rgba(255,140,0,.5)"></div><span data-i18n="leg_acoustic">Acoustic alert (LoRa mesh)</span></div>
+    <div class="legend-item"><div class="leg-line" style="background:rgba(217,102,255,.6)"></div><span data-i18n="leg_terminal">Terminal guidance (Dremian)</span></div>
+    <div class="legend-item"><div class="leg-line" style="background:rgba(176,255,176,.5)"></div><span data-i18n="leg_beacon">SNS beacon front (SineLink)</span></div>
+    <div class="legend-item"><div class="leg-dash" style="border-color:rgba(176,255,176,.4)"></div><span data-i18n="leg_hdop">HDOP butterfly (good accuracy zone)</span></div>
+  </div>
+
+  <!-- TIMELINE -->
+  <div class="timeline">
+    <div class="timeline-head"><span data-i18n="tl_head">▶ ENGAGEMENT TIMELINE · auto-calculated from geometry &amp; threat speed</span></div>
+    <div class="timeline-body">
+      <div class="tl-row">
+        <div class="tl-phase"><span data-i18n="tl_acoustic">T− acoustic</span></div>
+        <div class="tl-bar-wrap"><div class="tl-bar" id="bar-acoustic" style="background:var(--acoustic);width:100%"></div></div>
+        <div class="tl-time orange" id="t-acoustic">—</div>
+      </div>
+      <div class="tl-row">
+        <div class="tl-phase"><span data-i18n="tl_radar">T− radar</span></div>
+        <div class="tl-bar-wrap"><div class="tl-bar" id="bar-radar" style="background:var(--radar);width:70%"></div></div>
+        <div class="tl-time blue" id="t-radar">—</div>
+      </div>
+      <div class="tl-row">
+        <div class="tl-phase"><span data-i18n="tl_launch">T− launch</span></div>
+        <div class="tl-bar-wrap"><div class="tl-bar" id="bar-launch" style="background:var(--engagement);width:40%"></div></div>
+        <div class="tl-time green" id="t-launch">—</div>
+      </div>
+      <div class="tl-row">
+        <div class="tl-phase"><span data-i18n="tl_tti">T− TTI best</span></div>
+        <div class="tl-bar-wrap"><div class="tl-bar" id="bar-terminal" style="background:var(--terminal);width:12%"></div></div>
+        <div class="tl-time purple" id="t-terminal">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="k"><span data-i18n="stat_aw">Acoustic warning</span></div><div class="v orange" id="stat-aw">—</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_rw">Radar window</span></div><div class="v blue" id="stat-rc">—</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_ew">Engagement window</span></div><div class="v green" id="stat-ew">—</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_tti">Best TTI</span></div><div class="v lgreen" id="stat-li">— min</div></div>
+  </div>
+  <div class="stats" style="margin-top:1px;">
+    <div class="stat"><div class="k">Simultaneous targets</div><div class="v red" id="stat-st">1</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_rn">Radars needed</span></div><div class="v blue" id="stat-rn">—</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_ln">Launchers needed</span></div><div class="v green" id="stat-ln">—</div></div>
+    <div class="stat"><div class="k"><span data-i18n="stat_sat">Saturation status</span></div><div class="v" id="stat-sat">—</div></div>
+  </div>
+
+  <p class="note">
+    <strong data-i18n="note_head">Three-vehicle CONOPS:</strong>
+    <span data-i18n="note_body">VDL-1 C2 stays rearward (protected), running SkyFortress/SkyGuard/SkyMap. VDL-2 radar deploys forward-flanking for best threat coverage angle. VDL-3 launcher positions near the 30 km engagement boundary — maximising intercept distance from defended asset, minimising interceptor flight time. All three linked via <strong>SineLink MAVLink (freq-hopping, encrypted)</strong>. Dremian terminal guidance closes the engagement in GNSS-denied / low-vis conditions. <strong>MoD spec:</strong> 150–400 kg · fixed-wing · 100–600 km/h · 30 km engagement range · GNSS-denied capable.</span>
+  </p>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ── Optimal radar count ──
+// 4 radars (one per quadrant) is the operational minimum for:
+//   - Full simultaneous sector coverage regardless of threat azimuth
+//   - Redundancy: 1 unit lost/jammed → remaining 3 still cover all sectors
+//   - Each radar tracks one target simultaneously (fixed forward arc)
+// For N simultaneous targets: max(4, N) — always at least 4 for quadrant coverage.
+// ── Optimal radar count ──
+// RING mode:  min 4 (one per quadrant) for omnidirectional simultaneous coverage
+// CORRIDOR mode: ceil(corridorWidth / 90°) — one radar per 90° covers its arc fully
+//   e.g. 60° corridor → 1 radar, 90° → 1–2, 180° → 2
+// Always at least max(simTargets, formula) — enough to track simultaneously
+function optimalRadarCount(simTargets, mode, widthDeg){
+  if(mode==='corridor'){
+    const byCorridor = Math.max(1, Math.ceil((widthDeg||90) / 90));
+    return Math.max(byCorridor, simTargets||1);
+  }
+  return Math.max(4, simTargets||1);
+}
+
+// ── Optimal launcher count ──
+// RING mode:  min 4 (one per quadrant) + simTargets constraint
+// CORRIDOR mode: 1 launcher per simultaneous target, positioned on threat axis.
+//   Spare reload launcher recommended but not forced into minimum.
+//   Formula: max(1, simTargets)
+function optimalLauncherCount(simTargets, mode, widthDeg, eRad){
+  if(mode==='corridor'){
+    return Math.max(1, simTargets||1);
+  }
+  return Math.max(4, (simTargets||1) + 1);
+}
+
+function defaultRadarPos(count, eRad){
+  const rRing = eRad * 0.55; // 55% of eRad — inside launcher ring, forward arcs face outward
+  const pts = [];
+  for(let i=0;i<count;i++){
+    const a = (2*Math.PI*i/count) - Math.PI/2; // start north
+    pts.push({ x: parseFloat((rRing*Math.cos(a)).toFixed(1)), y: parseFloat((rRing*Math.sin(a)).toFixed(1)) });
+  }
+  return pts;
+}
+
+function defaultLauncherPos(count, eRad){
+  const lRing = eRad * 0.75; // 75% of eRad = 22.5km at eRad=30
+  const pts = [];
+  for(let i=0;i<count;i++){
+    const a = (2*Math.PI*i/count) - Math.PI/2;
+    pts.push({ x: parseFloat((lRing*Math.cos(a)).toFixed(1)), y: parseFloat((lRing*Math.sin(a)).toFixed(1)) });
+  }
+  return pts;
+}
+function defaultLauncherPos(count, eRad){
+  const lRing = eRad * 0.75;
+  const pts = [];
+  for(let i=0;i<count;i++){
+    const a = (2*Math.PI*i/count) - Math.PI/2;
+    pts.push({ x: parseFloat((lRing*Math.cos(a)).toFixed(1)), y: parseFloat((lRing*Math.sin(a)).toFixed(1)) });
+  }
+  return pts;
+}
+
+// ── Optimal beacon geometry for omnidirectional intercept ──
+// Beacons at 52% of eRad ring. For flight path HDOP:
+// The interceptor flies FROM launcher THROUGH beacon ring TOWARD intercept point.
+// Beacon ring at 52% eRad = 15.6 km sits between launcher (75% = 22.5 km)
+// and asset (0 km), so the interceptor passes THROUGH the beacon ring — optimal.
+// Worst-case perpendicular span for N beacons: 2*bRing*sin(π/N) ≥ 0.30*eRad
+function optimalBeaconCount(eRad){
+  const bRing = eRad * 0.52;
+  const minFront = eRad * 0.30;
+  for(let n=3; n<=16; n++){
+    const worstSpan = 2 * bRing * Math.sin(Math.PI / n);
+    if(worstSpan >= minFront) return n;
+  }
+  return 8;
+}
+
+function defaultBeaconPos(count, eRad){
+  const bRing = eRad * 0.52;
+  const stagDep = bRing * 0.12;
+  const pts = [];
+  for(let i=0;i<count;i++){
+    const a = (2*Math.PI*i/count) - Math.PI/2;
+    const r = bRing + (i%2===0 ? 0 : stagDep);
+    pts.push({x: parseFloat((r*Math.cos(a)).toFixed(2)), y: parseFloat((r*Math.sin(a)).toFixed(2))});
+  }
+  return pts;
+}
+
+// Worst-case perpendicular span across all azimuths
+function worstCaseSpan(bpts){
+  let minSpan = Infinity;
+  for(let az=0; az<360; az+=5){
+    const r = (90-az)*Math.PI/180;
+    const tv = {x:Math.cos(r), y:Math.sin(r)};
+    const perp = {x:tv.y, y:-tv.x};
+    const projs = bpts.map(b => b.x*perp.x + b.y*perp.y);
+    const span = Math.max(...projs) - Math.min(...projs);
+    if(span < minSpan) minSpan = span;
+  }
+  return minSpan;
+}
+
+// HDOP quality along a flight path from launcher toward intercept point
+// Samples N points along path, returns min perpendicular span encountered
+function flightPathHDOP(launchX, launchY, interceptX, interceptY, bpts){
+  const steps = 8;
+  let minSpan = Infinity;
+  for(let t=0.1; t<=1.0; t+=1/steps){
+    const px = launchX + t*(interceptX - launchX);
+    const py = launchY + t*(interceptY - launchY);
+    // flight direction at this point (toward intercept)
+    const dx = interceptX - launchX, dy = interceptY - launchY;
+    const len = Math.sqrt(dx*dx+dy*dy)||1;
+    const fdir = {x:dx/len, y:dy/len};
+    const fperp = {x:-fdir.y, y:fdir.x};
+    const projs = bpts.map(b => b.x*fperp.x + b.y*fperp.y);
+    const span = Math.max(...projs) - Math.min(...projs);
+    if(span < minSpan) minSpan = span;
+  }
+  return minSpan;
+}
+
+// Find nearest launcher to a given threat azimuth intercept point
+function nearestLauncher(launchers, count, interceptX, interceptY){
+  let minD = Infinity, idx = 0;
+  for(let i=0;i<count;i++){
+    const d = Math.sqrt((launchers[i].x-interceptX)**2 + (launchers[i].y-interceptY)**2);
+    if(d<minD){ minD=d; idx=i; }
+  }
+  return {idx, dist:minD};
+}
+
+const OPTIMAL_RCOUNT = optimalRadarCount(1,'ring',90);  // 4
+const OPTIMAL_LCOUNT = optimalLauncherCount(1,'ring',90,30); // 4 (N+1 where N=1, but max(4,...) = 4)
+const OPTIMAL_BCOUNT = optimalBeaconCount(30);  // 8
+
+const S = {
+  aRad:1.5, aRing:45, aCount:12, aMode:'corridor', aWidth:60,
+  rRad:15, rCount:OPTIMAL_RCOUNT, rMode:'ring', rWidth:90,
+  lCount:OPTIMAL_LCOUNT, lMode:'ring', lWidth:90,
+  bCount:OPTIMAL_BCOUNT,
+  eRad:30, tRad:1, speed:180, iSpeed:250,
+  threatAz:0, simTargets:1,
+  layers:{acoustic:true,radar:true,beacons:true,engagement:true,terminal:true,threat:true},
+  vdlC2:       {x:0,  y:-5},
+  vdlRadars:   defaultRadarPos(4, 30),
+  vdlLaunchers:defaultLauncherPos(6, 30),
+  vdlBeacons:  defaultBeaconPos(12, 30)
+};
+
+let drag=null;
+let _me=80;
+const svgEl=document.getElementById('svg');
+
+function svgPt(cx,cy){
+  const r=svgEl.getBoundingClientRect();
+  const vb=svgEl.viewBox.baseVal;
+  return{x:vb.x+(cx-r.left)/r.width*vb.width,
+         y:vb.y+(cy-r.top)/r.height*vb.height};
+}
+function d2(ax,ay,bx,by){return Math.sqrt((ax-bx)**2+(ay-by)**2);}
+function sy(wy){return -wy;}
+
+// ── rebuild radar sidebar cards ──
+function rebuildRadarCards(){
+  const c=document.getElementById('radar-veh-cards');
+  let h='';
+  for(let i=0;i<S.rCount;i++){
+    h+=`<div class="veh-card">
+      <div class="veh-name"><div class="veh-icon" style="background:var(--vdl-radar);border-radius:50%;"></div>VDL-R${i+1} · RADAR</div>
+      <div class="veh-coords" id="coord-radar-${i}">—</div>
+      <div class="veh-role">ContraDrone radar · forward deploy · cued by acoustic network</div>
+    </div>`;
+  }
+  c.innerHTML=h;
+}
+
+// ── rebuild launcher sidebar cards ──
+function rebuildLaunchCards(){
+  const c=document.getElementById('launch-veh-cards');
+  let h='';
+  for(let i=0;i<S.lCount;i++){
+    h+=`<div class="veh-card">
+      <div class="veh-name"><div class="veh-icon" style="background:var(--vdl-launch);border-radius:1px;transform:rotate(45deg);width:7px;height:7px;margin-right:2px;"></div>VDL-L${i+1} · LAUNCHER</div>
+      <div class="veh-coords" id="coord-launch-${i}">—</div>
+      <div class="veh-role">STRAYA interceptor container · magazine reload · border deployment</div>
+    </div>`;
+  }
+  c.innerHTML=h;
+}
+
+// ── slider binding ──
+function bs(id,key,suf,dec){
+  const el=document.getElementById(id);
+  const vEl=document.getElementById(id+'Val');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    S[key]=parseFloat(el.value);
+    if(vEl)vEl.textContent=(dec?S[key].toFixed(1):Math.round(S[key]))+(suf||'');
+    if(key==='rCount') rebuildRadarCards();
+    if(key==='lCount') rebuildLaunchCards();
+    render();
+  });
+}
+bs('aRad','aRad',' km',true);bs('aRing','aRing',' km',false);bs('aCount','aCount','',false);
+bs('aWidth','aWidth','°',false);
+
+// Acoustic mode toggle
+['aModeCorridor','aModeRing'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.addEventListener('click',()=>{
+    S.aMode=id==='aModeCorridor'?'corridor':'ring';
+    // Update button styles
+    document.getElementById('aModeCorridor').style.cssText=
+      S.aMode==='corridor'
+      ?'flex:1;font-family:Share Tech Mono,monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--acoustic);background:rgba(255,140,0,.12);color:var(--acoustic);'
+      :'flex:1;font-family:Share Tech Mono,monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);';
+    document.getElementById('aModeRing').style.cssText=
+      S.aMode==='ring'
+      ?'flex:1;font-family:Share Tech Mono,monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--acoustic);background:rgba(255,140,0,.12);color:var(--acoustic);'
+      :'flex:1;font-family:Share Tech Mono,monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);';
+    // Show/hide corridor width slider
+    const cwr=document.getElementById('corridorWidthRow');
+    if(cwr) cwr.style.display=S.aMode==='corridor'?'flex':'none';
+    // AUTO-UPDATE sensor count
+    // Corridor: sensors concentrated — 8 is enough for a 60° arc at 3-4km spacing
+    // Ring: need gapless coverage — 2πR / (2×aRad) sensors for no gaps
+    if(S.aMode==='ring'){
+      // Gapless coverage: 2πR / (2×aRad) sensors — show the real number
+      const gaplessCount=Math.ceil(2*Math.PI*S.aRing/(2*S.aRad));
+      const newCount=Math.min(100, gaplessCount);
+      S.aCount=newCount;
+      const el2=document.getElementById('aCount'); if(el2) el2.value=newCount;
+      const vEl=document.getElementById('aCountVal'); if(vEl) vEl.textContent=newCount;
+    } else {
+      // Corridor default: enough for 60° fan at 3.5km spacing
+      const arcLen=2*Math.PI*S.aRing*(S.aWidth/360);
+      const newCount=Math.max(4, Math.ceil(arcLen/3.5));
+      const capped=Math.min(24, newCount);
+      S.aCount=capped;
+      const el2=document.getElementById('aCount'); if(el2) el2.value=capped;
+      const vEl=document.getElementById('aCountVal'); if(vEl) vEl.textContent=capped;
+    }
+    render();
+  });
+});
+// rCount special: reinit positions when count changes
+(function(){
+  const el=document.getElementById('rCount');
+  const vEl=document.getElementById('rCountVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    const newCount=parseInt(el.value);
+    if(newCount > S.rCount){
+      const extras=defaultRadarPos(newCount, S.eRad);
+      for(let i=S.rCount;i<newCount;i++) S.vdlRadars[i]=extras[i];
+    }
+    S.rCount=newCount;
+    if(vEl) vEl.textContent=newCount;
+    rebuildRadarCards();
+    render();
+  });
+})();
+// reset radars button
+document.getElementById('resetRadars').addEventListener('click',()=>{
+  const fresh=S.rMode==='corridor'?defaultCorridorPos(S.rCount,S.eRad*0.55,S.rWidth,S.threatAz):defaultRadarPos(S.rCount,S.eRad);
+  for(let i=0;i<S.rCount;i++) S.vdlRadars[i]={...fresh[i]};
+  render();
+});
+
+// Radar/launcher mode toggle — auto-updates unit count on switch
+function makeToggle(corridorId, ringId, modeKey, widthKey, rowId, accentColor, accentBg, resetFn, countKey, countElId, countValElId, rebuildFn){
+  function applyStyle(activeId){
+    const cBtn=document.getElementById(corridorId);
+    const rBtn=document.getElementById(ringId);
+    if(!cBtn||!rBtn)return;
+    const aStyle=`flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid ${accentColor};background:${accentBg};color:${accentColor};`;
+    const iStyle=`flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);`;
+    cBtn.style.cssText=activeId===corridorId?aStyle:iStyle;
+    rBtn.style.cssText=activeId===ringId?aStyle:iStyle;
+  }
+  [corridorId, ringId].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.addEventListener('click',()=>{
+      S[modeKey]=id===corridorId?'corridor':'ring';
+      applyStyle(id);
+      const row=document.getElementById(rowId);
+      if(row) row.style.display=S[modeKey]==='corridor'?'flex':'none';
+      // Auto-update count to optimal for new mode
+      const optCount=modeKey==='rMode'
+        ?optimalRadarCount(S.simTargets, S[modeKey], S[widthKey])
+        :optimalLauncherCount(S.simTargets, S[modeKey], S[widthKey], S.eRad);
+      S[countKey]=optCount;
+      const cEl=document.getElementById(countElId); if(cEl) cEl.value=optCount;
+      const vEl=document.getElementById(countValElId); if(vEl) vEl.textContent=optCount;
+      if(rebuildFn) rebuildFn();
+      resetFn();
+      render();
+    });
+  });
+}
+
+// Width slider bindings
+bs('rWidth','rWidth','°',false);
+bs('lWidth','lWidth','°',false);
+
+// Corridor position helpers
+function defaultCorridorPos(count, ringR, widthDeg, threatAzDeg){
+  // Radars/launchers clustered in a fan facing the threat
+  const baseAngle=(90-threatAzDeg)*Math.PI/180; // toward threat
+  const halfW=(widthDeg/2)*Math.PI/180;
+  const pts=[];
+  for(let i=0;i<count;i++){
+    const t=count>1?i/(count-1):0.5;
+    const a=baseAngle-halfW+t*halfW*2;
+    pts.push({x:parseFloat((ringR*Math.cos(a)).toFixed(1)),y:parseFloat((ringR*Math.sin(a)).toFixed(1))});
+  }
+  return pts;
+}
+
+makeToggle('rModeCorridor','rModeRing','rMode','rWidth','rCorridorWidthRow',
+  'var(--radar)','rgba(0,212,255,.10)',
+  ()=>{ const f=S.rMode==='corridor'?defaultCorridorPos(S.rCount,S.eRad*0.55,S.rWidth,S.threatAz):defaultRadarPos(S.rCount,S.eRad); for(let i=0;i<S.rCount;i++) S.vdlRadars[i]={...f[i]}; },
+  'rCount','rCount','rCountVal', rebuildRadarCards);
+
+makeToggle('lModeCorridor','lModeRing','lMode','lWidth','lCorridorWidthRow',
+  'var(--engagement)','rgba(122,255,157,.10)',
+  ()=>{ const f=S.lMode==='corridor'?defaultCorridorPos(S.lCount,S.eRad*0.75,S.lWidth,S.threatAz):defaultLauncherPos(S.lCount,S.eRad); for(let i=0;i<S.lCount;i++) S.vdlLaunchers[i]={...f[i]}; },
+  'lCount','lCount','lCountVal', rebuildLaunchCards);
+bs('lCount','lCount','',false);
+// lCount special: reinit positions when count changes
+(function(){
+  const el=document.getElementById('lCount');
+  const vEl=document.getElementById('lCountVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    const newCount=parseInt(el.value);
+    if(newCount > S.lCount){
+      const extras=defaultLauncherPos(newCount, S.eRad);
+      for(let i=S.lCount;i<newCount;i++) S.vdlLaunchers[i]=extras[i];
+    }
+    S.lCount=newCount;
+    if(vEl) vEl.textContent=newCount;
+    rebuildLaunchCards();
+    render();
+  });
+})();
+// reset launchers button
+document.getElementById('resetLaunchers').addEventListener('click',()=>{
+  const fresh=S.lMode==='corridor'?defaultCorridorPos(S.lCount,S.eRad*0.75,S.lWidth,S.threatAz):defaultLauncherPos(S.lCount,S.eRad);
+  for(let i=0;i<S.lCount;i++) S.vdlLaunchers[i]={...fresh[i]};
+  render();
+});
+(function(){
+  const el=document.getElementById('bCount');
+  const vEl=document.getElementById('bCountVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    const newCount=parseInt(el.value);
+    // keep existing positions if count reduced; add new default positions if increased
+    if(newCount > S.bCount){
+      const extras=defaultBeaconPos(newCount, S.eRad);
+      for(let i=S.bCount;i<newCount;i++) S.vdlBeacons[i]=extras[i];
+    }
+    S.bCount=newCount;
+    if(vEl) vEl.textContent=newCount;
+    render();
+  });
+})();
+// reset beacons button
+document.getElementById('resetBeacons').addEventListener('click',()=>{
+  const fresh=defaultBeaconPos(S.bCount, S.eRad);
+  for(let i=0;i<S.bCount;i++) S.vdlBeacons[i]={...fresh[i]};
+  render();
+});
+bs('eRad','eRad',' km',false);bs('tRad','tRad',' km',true);bs('speed','speed',' km/h',false);
+bs('iSpeed','iSpeed',' km/h',false);
+
+// azimuth special binding
+(function(){
+  const el=document.getElementById('threatAz');
+  const vEl=document.getElementById('threatAzVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    S.threatAz=parseFloat(el.value);
+    const dirs=['N','NE','E','SE','S','SW','W','NW','N'];
+    const dir=dirs[Math.round(S.threatAz/45)%8];
+    vEl.textContent=String(Math.round(S.threatAz)).padStart(3,'0')+'° '+dir;
+    render();
+  });
+})();
+
+// simTargets binding
+(function(){
+  const el=document.getElementById('simTargets');
+  const vEl=document.getElementById('simTargetsVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    S.simTargets=parseInt(el.value);
+    if(vEl) vEl.textContent=S.simTargets;
+    render();
+  });
+})();
+document.querySelectorAll('.toggle-item').forEach(el=>{
+  el.addEventListener('click',()=>{
+    const l=el.getAttribute('data-layer');
+    S.layers[l]=!S.layers[l];
+    el.classList.toggle('on',S.layers[l]);
+    render();
+  });
+});
+
+// ── drag ──
+svgEl.addEventListener('mousedown',onDown);
+svgEl.addEventListener('touchstart',e=>{const t=e.touches[0];onDown({clientX:t.clientX,clientY:t.clientY,preventDefault:()=>e.preventDefault()});},{passive:false});
+
+function onDown(e){
+  const pt=svgPt(e.clientX,e.clientY);
+  const hr=_me*0.035;
+
+  if(d2(pt.x,pt.y,S.vdlC2.x,sy(S.vdlC2.y))<hr*1.6){
+    e.preventDefault();
+    drag={type:'c2',origX:S.vdlC2.x,origY:S.vdlC2.y,startX:pt.x,startY:pt.y};
+    svgEl.classList.add('dragging'); return;
+  }
+  for(let i=0;i<S.lCount;i++){
+    if(d2(pt.x,pt.y,S.vdlLaunchers[i].x,sy(S.vdlLaunchers[i].y))<hr*1.6){
+      e.preventDefault();
+      drag={type:'launch',idx:i,origX:S.vdlLaunchers[i].x,origY:S.vdlLaunchers[i].y,startX:pt.x,startY:pt.y};
+      svgEl.classList.add('dragging'); return;
+    }
+  }
+  for(let i=0;i<S.rCount;i++){
+    if(d2(pt.x,pt.y,S.vdlRadars[i].x,sy(S.vdlRadars[i].y))<hr*1.6){
+      e.preventDefault();
+      drag={type:'radar',idx:i,origX:S.vdlRadars[i].x,origY:S.vdlRadars[i].y,startX:pt.x,startY:pt.y};
+      svgEl.classList.add('dragging'); return;
+    }
+  }
+  // check beacons
+  for(let i=0;i<S.bCount;i++){
+    if(d2(pt.x,pt.y,S.vdlBeacons[i].x,sy(S.vdlBeacons[i].y))<hr*1.2){
+      e.preventDefault();
+      drag={type:'beacon',idx:i,origX:S.vdlBeacons[i].x,origY:S.vdlBeacons[i].y,startX:pt.x,startY:pt.y};
+      svgEl.classList.add('dragging'); return;
+    }
+  }
+}
+window.addEventListener('mousemove',onMove);
+window.addEventListener('touchmove',e=>{const t=e.touches[0];onMove({clientX:t.clientX,clientY:t.clientY});},{passive:true});
+function onMove(e){
+  if(!drag)return;
+  const pt=svgPt(e.clientX,e.clientY);
+  const dx=pt.x-drag.startX, dy=pt.y-drag.startY;
+  if(drag.type==='c2'){
+    S.vdlC2.x=drag.origX+dx; S.vdlC2.y=drag.origY-dy;
+  } else if(drag.type==='launch'){
+    S.vdlLaunchers[drag.idx].x=drag.origX+dx;
+    S.vdlLaunchers[drag.idx].y=drag.origY-dy;
+  } else if(drag.type==='radar'){
+    S.vdlRadars[drag.idx].x=drag.origX+dx;
+    S.vdlRadars[drag.idx].y=drag.origY-dy;
+  } else if(drag.type==='beacon'){
+    S.vdlBeacons[drag.idx].x=drag.origX+dx;
+    S.vdlBeacons[drag.idx].y=drag.origY-dy;
+  }
+  render();
+}
+window.addEventListener('mouseup',onUp);
+window.addEventListener('touchend',onUp);
+function onUp(){drag=null;svgEl.classList.remove('dragging');}
+
+// ── azimuth helpers (degrees clockwise from north) ──
+// azToRad: convert bearing to standard math angle (CCW from east)
+function azToRad(az){ return (90 - az) * Math.PI / 180; }
+// unit vector toward threat (world coords)
+function threatVec(){ const r=azToRad(S.threatAz); return {x:Math.cos(r), y:Math.sin(r)}; }
+
+// ── Pursuit geometry ──
+// Target enters engagement ring at distance eRad in threat direction.
+// Target position at time t: Pt(t) = entryPoint + tv * Vt * t
+// Interceptor position at time t: Pi(t) = launcher + (intercept_dir) * Vi * t
+// Intercept condition: |Pi(t) - Pt(t)| = 0 → solve for t and intercept point.
+//
+// We use iterative convergence: guess intercept point, compute flight time,
+// update guess based on where target will be after that time.
+function pursuitDataFor(launcher){
+  const tv = threatVec();                        // unit vector: threat direction
+  const Vi = S.iSpeed / 3.6;                    // interceptor m/s
+  const Vt = S.speed / 3.6;                     // target m/s
+  const Vi_km = S.iSpeed;                        // km/h for display
+  const Vt_km = S.speed;
+
+  // Target entry point: where it crosses the engagement ring boundary
+  // The threat comes from direction tv, so entry point is at eRad * tv
+  const entry = { x: tv.x * S.eRad, y: tv.y * S.eRad };
+
+  // Iterative lead pursuit: converge on intercept point
+  // Start guess: entry point
+  let ipt = { x: entry.x, y: entry.y };
+  let flightDist = 0;
+  let feasible = false;
+  let timeToIntercept = Infinity;
+  let targetTravelDist = 0;
+
+  for(let iter = 0; iter < 20; iter++){
+    // Distance from launcher to current guess
+    const dx = ipt.x - launcher.x;
+    const dy = ipt.y - launcher.y;
+    flightDist = Math.sqrt(dx*dx + dy*dy);
+
+    // Time for interceptor to reach this point (km / (km/h) * 3600 = seconds)
+    const tFlight = flightDist / S.iSpeed * 3600; // seconds
+
+    // Where will target be after tFlight seconds?
+    // Target starts at entry point and flies INWARD (toward asset, opposite tv)
+    const targetInward = { x: -tv.x, y: -tv.y }; // target flies toward asset
+    targetTravelDist = S.speed / 3600 * tFlight;   // km in tFlight seconds
+    const newIpt = {
+      x: entry.x + targetInward.x * targetTravelDist,
+      y: entry.y + targetInward.y * targetTravelDist
+    };
+
+    // Convergence check
+    const convDist = Math.sqrt((newIpt.x-ipt.x)**2+(newIpt.y-ipt.y)**2);
+    ipt = newIpt;
+    if(convDist < 0.05) break; // converged to 50m
+  }
+
+  // Final flight distance and time
+  const fdx = ipt.x - launcher.x, fdy = ipt.y - launcher.y;
+  flightDist = Math.sqrt(fdx*fdx + fdy*fdy);
+  timeToIntercept = flightDist / S.iSpeed * 60; // minutes
+
+  // Feasibility: intercept point must be inside engagement ring and
+  // interceptor must arrive before target reaches the asset (origin)
+  const distToAsset = Math.sqrt(ipt.x*ipt.x + ipt.y*ipt.y);
+  const timeTargetReachesAsset = S.eRad / S.speed * 60; // minutes from entry
+  feasible = distToAsset <= S.eRad * 1.05 &&
+             timeToIntercept <= timeTargetReachesAsset &&
+             flightDist <= S.eRad * 1.5;
+
+  // Pursuit angle: angle between interceptor flight vector and target velocity
+  // 0° = tail chase (hardest), 90° = beam intercept (optimal), 180° = head-on
+  const interceptDir = { x: ipt.x - launcher.x, y: ipt.y - launcher.y };
+  const idLen = Math.sqrt(interceptDir.x**2 + interceptDir.y**2) || 1;
+  const cosAngle = (interceptDir.x*(-tv.x) + interceptDir.y*(-tv.y)) / idLen;
+  const pursuitAngle = Math.acos(Math.max(-1,Math.min(1,cosAngle))) * 180 / Math.PI;
+
+  return { ipt, flightDist, timeToIntercept, targetTravelDist, feasible,
+           pursuitAngle, entry, timeTargetReachesAsset };
+}
+
+// ── comms line ──
+function commLine(x1,y1,x2,y2,color,dash,sw){
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${sw}" stroke-dasharray="${dash}" opacity="0.55"/>`;
+}
+
+// ── vehicle shape helper ──
+function vehicleShape(type,cx,cy,sz,color,label,sublabel,coordStr){
+  let s='';
+  const sw=_me*0.005;
+  if(type==='triangle'){
+    s+=`<polygon points="${cx},${cy-sz*1.6} ${cx+sz*1.4},${cy+sz} ${cx-sz*1.4},${cy+sz}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+  } else if(type==='diamond'){
+    s+=`<polygon points="${cx},${cy-sz*1.8} ${cx+sz*1.5},${cy} ${cx},${cy+sz*1.8} ${cx-sz*1.5},${cy}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+  } else {
+    s+=`<circle cx="${cx}" cy="${cy}" r="${sz*1.5}" fill="${color}18" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+  }
+  s+=`<circle class="pulsef" cx="${cx}" cy="${cy}" r="${sz*0.55}" fill="${color}"/>`;
+  s+=`<text x="${cx+sz*2.2}" y="${cy-sz*0.3}" font-family="Share Tech Mono,monospace" font-size="${_me*0.027}px" fill="${color}" letter-spacing="0.05em">${label}</text>`;
+  s+=`<text x="${cx+sz*2.2}" y="${cy+_me*0.027*1.3}" font-family="Share Tech Mono,monospace" font-size="${_me*0.021}px" fill="${color}88" letter-spacing="0.04em">${sublabel}</text>`;
+  if(coordStr) s+=`<text x="${cx+sz*2.2}" y="${cy+_me*0.027*2.6}" font-family="Share Tech Mono,monospace" font-size="${_me*0.019}px" fill="${color}55">${coordStr}</text>`;
+  return s;
+}
+
+// ── main render ──
+function render(){
+  const me=Math.max(S.aRing+S.aRad, S.eRad, 40)*1.22;
+  _me=me;
+  svgEl.setAttribute('viewBox',(-me)+' '+(-me)+' '+(me*2)+' '+(me*2));
+  const st=me*0.004, dot=me*0.013, fs=me*0.036, fs2=me*0.026;
+  const gs=Math.round(me/6/5)*5||10;
+  let s='';
+
+  // grid
+  for(let r=gs;r<=me*1.15;r+=gs){
+    s+=`<circle cx="0" cy="0" r="${r}" fill="none" stroke="#101a12" stroke-width="${st}"/>`;
+    s+=`<text x="${r+me*.01}" y="${me*.012}" font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="#1e3025">${r}km</text>`;
+  }
+  s+=`<line x1="${-me}" y1="0" x2="${me}" y2="0" stroke="#101a12" stroke-width="${st}"/>`;
+  s+=`<line x1="0" y1="${-me}" x2="0" y2="${me}" stroke="#101a12" stroke-width="${st}"/>`;
+
+  // THREAT CORRIDORS — one per simultaneous target, spread evenly from primary azimuth
+  if(S.layers.threat){
+    const colors=['rgba(255,68,68,.5)','rgba(255,120,50,.5)','rgba(255,180,50,.45)','rgba(220,50,255,.4)','rgba(50,200,255,.4)','rgba(255,68,68,.4)','rgba(255,100,100,.4)','rgba(200,68,68,.4)'];
+    const threatAzimuths=[];
+    for(let t=0;t<S.simTargets;t++){
+      // Distribute targets evenly around 360°, starting from primary azimuth
+      const az=(S.threatAz + t*(360/S.simTargets))%360;
+      threatAzimuths.push(az);
+    }
+
+    for(let t=0;t<S.simTargets;t++){
+      const az=threatAzimuths[t];
+      const tr=(90-az)*Math.PI/180;
+      const ttv={x:Math.cos(tr),y:Math.sin(tr)};
+      const tperp={x:-ttv.y,y:ttv.x};
+      const cl=me*1.05, cw=t===0?14:10; // primary wider
+      const p1x=ttv.x*cl+tperp.x*cw/2, p1y=-ttv.y*cl-tperp.y*cw/2;
+      const p2x=ttv.x*cl-tperp.x*cw/2, p2y=-ttv.y*cl+tperp.y*cw/2;
+      const p3x=-tperp.x*cw/2,          p3y=tperp.y*cw/2;
+      const p4x=tperp.x*cw/2,           p4y=-tperp.y*cw/2;
+      const col=colors[t%colors.length];
+      s+=`<polygon points="${p1x},${p1y} ${p2x},${p2y} ${p4x},${p4y} ${p3x},${p3y}" fill="${col.replace('.5','0.03').replace('.4','0.025').replace('.45','0.025')}"/>`;
+      s+=`<line x1="${p1x}" y1="${p1y}" x2="${p3x}" y2="${p3y}" stroke="${col}" stroke-width="${st*1.5}" stroke-dasharray="${st*9} ${st*4}"/>`;
+      s+=`<line x1="${p2x}" y1="${p2y}" x2="${p4x}" y2="${p4y}" stroke="${col}" stroke-width="${st*1.5}" stroke-dasharray="${st*9} ${st*4}"/>`;
+      // Label
+      const lbx=ttv.x*me*.82, lby=-ttv.y*me*.82;
+      const azDirs=['N','NE','E','SE','S','SW','W','NW'];
+      const azLabel=String(Math.round(az)).padStart(3,'0')+'°'+azDirs[Math.round(az/45)%8];
+      s+=`<text x="${lbx}" y="${lby}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs*.78}px" fill="${col}" letter-spacing=".04em">▼ T${t+1} ${azLabel}</text>`;
+      if(t===0) s+=`<text x="${lbx}" y="${lby+fs*1.0}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="${col.replace('.5','.35').replace('.4','.3')}">${S.speed} KM/H</text>`;
+    }
+  }
+
+  // ENGAGEMENT ZONE
+  if(S.layers.engagement){
+    s+=`<circle cx="0" cy="0" r="${S.eRad}" fill="rgba(122,255,157,.02)" stroke="var(--engagement)" stroke-width="${st*2.5}" stroke-dasharray="${st*8} ${st*4}"/>`;
+    s+=`<text x="0" y="${-S.eRad-me*.022}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs*.82}px" fill="rgba(122,255,157,.55)" letter-spacing=".1em">ENGAGEMENT · ${S.eRad} KM</text>`;
+  }
+
+  // ── ACOUSTIC SENSORS ──
+  // Two modes:
+  // CORRIDOR: sensors concentrated along threat axis — operationally realistic,
+  //   matches SkySense deployment doctrine (cues radar, not perimeter barrier)
+  // RING: uniform ring — shows coverage gaps honestly
+  if(S.layers.acoustic){
+    const tv=threatVec(); // primary threat direction unit vector
+
+    // Compute sensor positions based on mode
+    const apts=[];
+    if(S.aMode==='corridor'){
+      // Sensors arranged in a fan along threat azimuth ± aWidth/2 degrees
+      // Distributed along an arc at aRing radius
+      // Center of fan points toward threat (sensors face the incoming threat)
+      const halfWidthRad = (S.aWidth/2) * Math.PI/180;
+      // Base angle: toward threat source (opposite of tv)
+      const baseAngle = Math.atan2(tv.y, tv.x); // angle pointing IN threat direction
+      for(let i=0;i<S.aCount;i++){
+        const t = S.aCount>1 ? i/(S.aCount-1) : 0.5;
+        const a = baseAngle - halfWidthRad + t * halfWidthRad*2;
+        apts.push([S.aRing*Math.cos(a), S.aRing*Math.sin(a)]);
+      }
+    } else {
+      // Full ring — uniform spacing
+      for(let i=0;i<S.aCount;i++){
+        const a=(2*Math.PI*i/S.aCount);
+        apts.push([S.aRing*Math.cos(a), S.aRing*Math.sin(a)]);
+      }
+    }
+
+    // Draw ring/arc reference line
+    if(S.aMode==='ring'){
+      s+=`<circle cx="0" cy="0" r="${S.aRing}" fill="none" stroke="rgba(255,140,0,.08)"
+        stroke-width="${st}" stroke-dasharray="${st*5} ${st*4}"/>`;
+    } else {
+      // Draw arc
+      const halfWidthRad=(S.aWidth/2)*Math.PI/180;
+      const baseAngle=Math.atan2(tv.y,tv.x);
+      const a1=baseAngle-halfWidthRad, a2=baseAngle+halfWidthRad;
+      const x1=S.aRing*Math.cos(a1), y1=-S.aRing*Math.sin(a1);
+      const x2=S.aRing*Math.cos(a2), y2=-S.aRing*Math.sin(a2);
+      const largeArc=S.aWidth>180?1:0;
+      s+=`<path d="M ${x1},${y1} A ${S.aRing},${S.aRing} 0 ${largeArc},0 ${x2},${y2}"
+        fill="none" stroke="rgba(255,140,0,.15)" stroke-width="${st*1.5}"
+        stroke-dasharray="${st*4} ${st*3}"/>`;
+      // Corridor boundary lines to origin
+      s+=`<line x1="0" y1="0" x2="${x1}" y2="${y1}"
+        stroke="rgba(255,140,0,.1)" stroke-width="${st}" stroke-dasharray="${st*4} ${st*5}"/>`;
+      s+=`<line x1="0" y1="0" x2="${x2}" y2="${y2}"
+        stroke="rgba(255,140,0,.1)" stroke-width="${st}" stroke-dasharray="${st*4} ${st*5}"/>`;
+      // Shaded corridor sector
+      s+=`<path d="M 0,0 L ${x1},${y1} A ${S.aRing},${S.aRing} 0 ${largeArc},0 ${x2},${y2} Z"
+        fill="rgba(255,140,0,.025)" stroke="none"/>`;
+    }
+
+    // Compute spacing and coverage metrics
+    const spacing = S.aMode==='corridor'
+      ? (apts.length>1 ? Math.sqrt((apts[1][0]-apts[0][0])**2+(apts[1][1]-apts[0][1])**2) : 0)
+      : (2*Math.PI*S.aRing/S.aCount);
+    const gapKm = Math.max(0, spacing - 2*S.aRad);
+    const hasGaps = gapKm > 0.1;
+    const coveragePct = S.aMode==='corridor'
+      ? Math.min(100, (S.aCount * 2*S.aRad / (2*S.aRing*Math.sin((S.aWidth/2)*Math.PI/180)*2)) * 100)
+      : Math.min(100, (S.aCount * 2*S.aRad / (2*Math.PI*S.aRing)) * 100);
+
+    // Draw detection bubbles — colour by gap status
+    for(const [x,y] of apts){
+      const bubbleCol=hasGaps?'rgba(255,140,0,.055)':'rgba(255,140,0,.12)';
+      const strokeCol=hasGaps?'var(--acoustic)':'rgba(255,200,50,.9)';
+      s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad}"
+        fill="${bubbleCol}" stroke="${strokeCol}" stroke-width="${st*1.4}" opacity=".8"/>`;
+      s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,140,0,.18)',`${st*5} ${st*7}`,st*.8);
+    }
+
+    // Show gaps explicitly — red dashed lines between sensors where gaps exist
+    if(hasGaps && S.aMode==='corridor'){
+      for(let i=0;i<apts.length-1;i++){
+        const [x1,y1]=apts[i], [x2,y2]=apts[i+1];
+        const mx=(x1+x2)/2, my=(y1+y2)/2;
+        // Gap line — only the uncovered portion between detection circles
+        const dx=x2-x1, dy=y2-y1;
+        const len=Math.sqrt(dx*dx+dy*dy);
+        if(len>2*S.aRad){
+          const nx=dx/len, ny=dy/len;
+          const gx1=x1+nx*S.aRad, gy1=y1+ny*S.aRad;
+          const gx2=x2-nx*S.aRad, gy2=y2-ny*S.aRad;
+          s+=`<line x1="${gx1}" y1="${-gy1}" x2="${gx2}" y2="${-gy2}"
+            stroke="rgba(255,68,68,.55)" stroke-width="${st*1.8}"
+            stroke-dasharray="${st*3} ${st*2}"/>`;
+          // Gap size label on every other gap
+          if(i%2===0){
+            s+=`<text x="${mx}" y="${-my-dot*1.5}" text-anchor="middle"
+              font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+              fill="rgba(255,68,68,.7)">GAP ${gapKm.toFixed(1)}km</text>`;
+          }
+        }
+      }
+    }
+
+    // Sensor dots
+    for(const [x,y] of apts){
+      s+=`<circle class="pulses" cx="${x}" cy="${-y}" r="${dot*.75}" fill="var(--acoustic)"/>`;
+    }
+
+    // Mode label
+    const modeLabel=S.aMode==='corridor'
+      ?`SKYSENSE CORRIDOR ${S.aWidth}° · ${S.aCount} SENSORS`
+      :`SKYSENSE 360° RING · ${S.aCount} SENSORS`;
+    const coverageLabel=`${coveragePct.toFixed(1)}% COVERED · ${hasGaps?gapKm.toFixed(1)+'km GAPS':'NO GAPS'}`;
+    const labelX=-me*.88, labelY=-S.aRing+fs*.45;
+    s+=`<text x="${labelX}" y="${labelY}" font-family="Share Tech Mono,monospace"
+      font-size="${fs2}px" fill="rgba(255,140,0,.65)">${modeLabel}</text>`;
+    s+=`<text x="${labelX}" y="${labelY+fs2*1.2}" font-family="Share Tech Mono,monospace"
+      font-size="${fs2*.78}px" fill="${hasGaps?'rgba(255,68,68,.65)':'rgba(255,200,50,.7)'}">${coverageLabel}</text>`;
+
+    // Spacing annotation between first two sensors (corridor mode)
+    if(S.aMode==='corridor' && apts.length>=2){
+      const [sx1,sy1]=apts[0], [sx2,sy2]=apts[1];
+      const smx=(sx1+sx2)/2, smy=(sy1+sy2)/2;
+      s+=`<text x="${smx+dot*2}" y="${-smy}" font-family="Share Tech Mono,monospace"
+        font-size="${fs2*.75}px" fill="rgba(255,140,0,.5)">↔ ${spacing.toFixed(1)}km</text>`;
+    }
+
+    // Advisory update
+    const warningTime = S.aRing/S.speed*60; // minutes from acoustic detection to asset
+    const engWindow = (S.aRing-S.eRad)/S.speed*60;
+    const aEl=document.getElementById('acousticAdvisory');
+    if(aEl){
+      const spacingCol=spacing<=4?'#ff8c00':(spacing<=8?'rgba(255,140,0,.6)':'rgba(255,68,68,.85)');
+      const spacingStatus=spacing<=4?'✓ GAPLESS':spacing<=8?'△ SPARSE':'✗ LARGE GAPS';
+      const modeNote=S.aMode==='corridor'
+        ?`<span style="color:var(--acoustic)">CORRIDOR MODE</span> — sensors dense along threat axis.<br>Effective early warning chain; gaps outside corridor.`
+        :`<span style="color:rgba(255,140,0,.6)">RING MODE</span> — uniform perimeter.<br><strong style="color:rgba(255,68,68,.8)">WARNING: only ${coveragePct.toFixed(1)}% covered at this spacing.</strong>`;
+      aEl.innerHTML=
+        `${modeNote}<br>`+
+        `Sensor spacing: <span style="color:${spacingCol}">${spacing.toFixed(1)} km ${spacingStatus}</span><br>`+
+        `Detection radius: ${S.aRad} km/sensor → gapless at ≤${(2*S.aRad).toFixed(1)} km spacing<br>`+
+        `Warning time: <strong style="color:var(--acoustic)">${warningTime.toFixed(1)} min</strong> to asset · ${engWindow.toFixed(1)} min to engagement zone<br>`+
+        `<span style="color:var(--muted)">Role: passive early warning → cues radar → reduces active emission time</span>`;
+    }
+  }
+
+  // RADAR UNITS — corridor or ring mode
+  if(S.layers.radar){
+    const tv=threatVec();
+
+    // Corridor overlay — shaded sector showing focused radar zone
+    if(S.rMode==='corridor'){
+      const baseAngle=(90-S.threatAz)*Math.PI/180;
+      const halfW=(S.rWidth/2)*Math.PI/180;
+      const a1=baseAngle-halfW, a2=baseAngle+halfW;
+      const R=S.eRad*1.05;
+      const x1=R*Math.cos(a1),y1=-R*Math.sin(a1);
+      const x2=R*Math.cos(a2),y2=-R*Math.sin(a2);
+      const largeArc=S.rWidth>180?1:0;
+      s+=`<path d="M 0,0 L ${x1},${y1} A ${R},${R} 0 ${largeArc},0 ${x2},${y2} Z"
+        fill="rgba(0,212,255,.025)" stroke="rgba(0,212,255,.18)" stroke-width="${st}"
+        stroke-dasharray="${st*4} ${st*3}"/>`;
+      s+=`<text x="${R*0.7*Math.cos(baseAngle)}" y="${-R*0.7*Math.sin(baseAngle)}"
+        text-anchor="middle" font-family="Share Tech Mono,monospace"
+        font-size="${fs2*.78}px" fill="rgba(0,212,255,.45)">RADAR ${S.rWidth}° CORRIDOR</text>`;
+    }
+
+    for(let i=0;i<S.rCount;i++){
+      const rx=S.vdlRadars[i].x, rsy_=sy(S.vdlRadars[i].y);
+      s+=`<circle cx="${rx}" cy="${rsy_}" r="${S.rRad}" fill="rgba(0,212,255,.03)" stroke="rgba(0,212,255,.12)" stroke-width="${st}" stroke-dasharray="${st*5} ${st*5}"/>`;
+      // forward arc faces threat direction
+      const perpR={x:-tv.y,y:tv.x};
+      const arcP1x=rx+perpR.x*S.rRad, arcP1y=rsy_-perpR.y*S.rRad;
+      const arcP2x=rx-perpR.x*S.rRad, arcP2y=rsy_+perpR.y*S.rRad;
+      s+=`<path d="M ${rx},${rsy_} L ${arcP1x},${arcP1y} A ${S.rRad},${S.rRad} 0 0,1 ${arcP2x},${arcP2y} Z"
+        fill="rgba(0,212,255,.055)" stroke="var(--radar)" stroke-width="${st*1.5}" opacity=".8"/>`;
+      s+=commLine(rx,rsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(0,212,255,.6)',`${st*6} ${st*4}`,st*1.2);
+      s+=`<circle cx="${rx}" cy="${rsy_}" r="${dot*2.2}" fill="rgba(0,212,255,.08)" stroke="var(--radar)" stroke-width="${st*1.5}" style="cursor:grab"/>`;
+      s+=`<circle class="pulse" cx="${rx}" cy="${rsy_}" r="${dot*1.0}" fill="var(--radar)"/>`;
+      s+=`<text x="${rx+dot*2.5}" y="${rsy_-dot*1.5}" font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="var(--radar)">VDL-R${i+1}</text>`;
+      s+=`<text x="${rx+dot*2.5}" y="${rsy_+fs2*1.1}" font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="rgba(0,212,255,.5)">${S.vdlRadars[i].x.toFixed(1)}, ${S.vdlRadars[i].y.toFixed(1)} km</text>`;
+    }
+  }
+
+  // LAUNCHER CONTAINERS — pursuit geometry intercept
+  let minTTI=Infinity, closestIpt=null;
+  const bptsNow=S.vdlBeacons.slice(0,S.bCount);
+  const tv0=threatVec();
+
+  // Compute pursuit data for all launchers
+  const launcherData=[];
+  for(let i=0;i<S.lCount;i++){
+    const lx=S.vdlLaunchers[i].x, ly=S.vdlLaunchers[i].y;
+    const pd=pursuitDataFor(S.vdlLaunchers[i]);
+    const hdop=flightPathHDOP(lx,ly,pd.ipt.x,pd.ipt.y,bptsNow);
+    launcherData.push({i,lx,ly,...pd,hdop});
+    if(pd.timeToIntercept<minTTI){minTTI=pd.timeToIntercept;closestIpt=pd.ipt;}
+  }
+
+  // Time-to-intercept colour scale:
+  // green  ≤ 1.5 min — excellent, intercept before target is halfway
+  // yellow ≤ 3.0 min — acceptable
+  // orange ≤ 5.0 min — tight
+  // red    > 5.0 min or infeasible — too late / geometry impossible
+  function ttiColour(tti, feasible){
+    if(!feasible) return {path:'rgba(255,68,68,.6)', veh:'#ff6b6b'};
+    if(tti<=1.5)  return {path:'rgba(122,255,157,.7)', veh:'#7aff9d'};
+    if(tti<=3.0)  return {path:'rgba(168,255,90,.6)',  veh:'#a8ff5a'};
+    if(tti<=5.0)  return {path:'rgba(255,183,77,.6)',  veh:'#ffb74d'};
+    return             {path:'rgba(255,68,68,.6)',  veh:'#ff6b6b'};
+  }
+
+  // Launcher corridor overlay (when in corridor mode)
+  if(S.layers.engagement && S.lMode==='corridor'){
+    const baseAngle=(90-S.threatAz)*Math.PI/180;
+    const halfW=(S.lWidth/2)*Math.PI/180;
+    const a1=baseAngle-halfW, a2=baseAngle+halfW;
+    const R=S.eRad*1.05;
+    const x1=R*Math.cos(a1),y1=-R*Math.sin(a1);
+    const x2=R*Math.cos(a2),y2=-R*Math.sin(a2);
+    const largeArc=S.lWidth>180?1:0;
+    s+=`<path d="M 0,0 L ${x1},${y1} A ${R},${R} 0 ${largeArc},0 ${x2},${y2} Z"
+      fill="rgba(122,255,157,.018)" stroke="rgba(122,255,157,.2)" stroke-width="${st}"
+      stroke-dasharray="${st*4} ${st*3}"/>`;
+    s+=`<text x="${R*0.6*Math.cos(baseAngle)+dot*3}" y="${-R*0.6*Math.sin(baseAngle)}"
+      text-anchor="middle" font-family="Share Tech Mono,monospace"
+      font-size="${fs2*.78}px" fill="rgba(122,255,157,.4)">LAUNCH ${S.lWidth}° CORRIDOR</text>`;
+  }
+
+  // Sector arcs — coloured by TTI of owning launcher
+  if(S.layers.engagement && S.lCount>1){
+    const sectorAng=(2*Math.PI)/S.lCount;
+    for(const ld of launcherData){
+      const lAng=Math.atan2(ld.ly,ld.lx);
+      const a1=lAng-sectorAng/2, a2=lAng+sectorAng/2;
+      const r=S.eRad;
+      const x1=r*Math.cos(a1),y1=-r*Math.sin(a1);
+      const x2=r*Math.cos(a2),y2=-r*Math.sin(a2);
+      const {veh}=ttiColour(ld.timeToIntercept,ld.feasible);
+      const alpha=ld.feasible?'0.07':'0.12';
+      s+=`<path d="M 0,0 L ${x1},${y1} A ${r},${r} 0 0,0 ${x2},${y2} Z"
+        fill="${veh}${Math.round(parseFloat(alpha)*255).toString(16).padStart(2,'0')}" stroke="none"/>`;
+    }
+  }
+
+  // Draw pursuit geometry for each launcher
+  for(const ld of launcherData){
+    const lx=ld.lx, lsy_=sy(ld.ly);
+    const isx=ld.ipt.x, isy_=sy(ld.ipt.y);
+    const {path:pathCol, veh:vehCol}=ttiColour(ld.timeToIntercept, ld.feasible);
+
+    if(S.layers.engagement){
+      // Interceptor flight path (dashed)
+      s+=commLine(lx,lsy_,isx,isy_,pathCol,`${st*7} ${st*4}`,st*2);
+
+      // Target path from entry to intercept point (solid thinner — shows where
+      // target will have flown by the time the interceptor arrives)
+      const ex=ld.entry.x, ey=sy(ld.entry.y);
+      s+=`<line x1="${ex}" y1="${ey}" x2="${isx}" y2="${isy_}"
+        stroke="${pathCol.replace('.7','.35').replace('.6','.3')}"
+        stroke-width="${st*1.2}" stroke-dasharray="${st*4} ${st*3}"/>`;
+
+      // Target entry marker
+      s+=`<circle cx="${ex}" cy="${ey}" r="${dot*.7}"
+        fill="rgba(255,68,68,.6)" class="pulsef"/>`;
+
+      // Intercept point marker
+      s+=`<circle class="pulsef" cx="${isx}" cy="${isy_}" r="${dot*1.0}" fill="${pathCol}"/>`;
+      // Pursuit angle arc hint (small arc at launcher showing attack geometry)
+      if(ld.feasible){
+        const ang=ld.pursuitAngle.toFixed(0);
+        s+=`<text x="${lx+dot*2.5}" y="${lsy_+dot*1.5}"
+          font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px" fill="${pathCol}">∠${ang}°</text>`;
+      }
+    }
+
+    // C2 datalink
+    s+=commLine(lx,lsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,215,0,.4)',`${st*8} ${st*4}`,st*1.0);
+
+    // Vehicle — label shows TTI prominently
+    const ttiLabel=ld.feasible
+      ?`TTI ${ld.timeToIntercept.toFixed(1)} min`
+      :`INFEASIBLE`;
+    const subLabel=ld.feasible
+      ?`${ld.flightDist.toFixed(1)} km · ∠${ld.pursuitAngle.toFixed(0)}°`
+      :`speed ratio ${(S.iSpeed/S.speed).toFixed(2)}`;
+    s+=vehicleShape('diamond',lx,lsy_,dot*1.2,vehCol,
+      `VDL-L${ld.i+1}`, ttiLabel, subLabel);
+  }
+
+  // Intercept labels — show on all feasible launchers
+  if(S.layers.engagement){
+    const shown=new Set();
+    for(const ld of launcherData){
+      if(!ld.feasible) continue;
+      const key=`${ld.ipt.x.toFixed(1)},${ld.ipt.y.toFixed(1)}`;
+      if(shown.has(key)) continue;
+      shown.add(key);
+      const {path:pc}=ttiColour(ld.timeToIntercept,ld.feasible);
+      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)-dot}"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.82}px" fill="${pc}">INTERCEPT</text>`;
+      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)+fs2*.9}"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.72}px" fill="${pc.replace('.7','.5').replace('.6','.45')}">TTI ${ld.timeToIntercept.toFixed(1)} min</text>`;
+    }
+    // Speed ratio warning if interceptor slower than target
+    if(S.iSpeed <= S.speed){
+      s+=`<text x="0" y="${me*.5}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${fs*.85}px" fill="rgba(255,68,68,.8)">⚠ INTERCEPTOR SLOWER THAN TARGET</text>`;
+      s+=`<text x="0" y="${me*.5+fs*1.1}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="rgba(255,68,68,.55)">Pure tail-chase impossible — increase iSpeed or reduce target speed</text>`;
+    }
+  }
+
+  // TERMINAL GUIDANCE ZONE — centred on closest intercept point
+  if(S.layers.terminal && closestIpt){
+    const isx=closestIpt.x, isy_=sy(closestIpt.y);
+    s+=`<circle cx="${isx}" cy="${isy_}" r="${S.tRad}" fill="rgba(217,102,255,.08)" stroke="var(--terminal)" stroke-width="${st*1.8}"/>`;
+    s+=`<text x="${isx}" y="${isy_-S.tRad-me*.015}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs2*.82}px" fill="rgba(217,102,255,.75)">DREMIAN · ${S.tRad} KM</text>`;
+  }
+
+  // ── SNS BEACONS — proper omnidirectional HDOP coverage visualisation ──
+  // The coverage zone is computed by sampling a grid of points and calculating
+  // the effective perpendicular span (HDOP quality proxy) for each point's
+  // outbound direction using the actual beacon positions.
+  // This shows the TRUE omnidirectional coverage, not a single-azimuth butterfly.
+  if(S.layers.beacons){
+    const tv=threatVec();
+    const perpDir={x:tv.y, y:-tv.x};
+    const deadZone=0.2;
+    const bpts=S.vdlBeacons.slice(0,S.bCount);
+
+    // ── COVERAGE HEATMAP ──
+    // For each grid cell, compute: from that launch point flying toward origin,
+    // what is the perpendicular beacon span? Good if ≥ 30% of eRad.
+    // Use coarse grid for SVG performance
+    const gridStep = S.eRad * 0.12; // ~3.6km cells at eRad=30
+    const coverCells = [];
+    const optMinH = S.eRad * 0.30;
+    const optMaxH = S.eRad * 0.50;
+
+    for(let gx = -S.eRad; gx <= S.eRad; gx += gridStep){
+      for(let gy = -S.eRad; gy <= S.eRad; gy += gridStep){
+        // only inside engagement ring
+        if(gx*gx + gy*gy > S.eRad*S.eRad) continue;
+        // flight direction: from this point toward origin (asset)
+        const dist = Math.sqrt(gx*gx + gy*gy);
+        if(dist < 1) continue; // skip very close to origin
+        const fdir = {x:-gx/dist, y:-gy/dist}; // toward asset
+        const fperp = {x:-fdir.y, y:fdir.x};
+        // project beacons onto perpendicular axis
+        const projs = bpts.map(b => b.x*fperp.x + b.y*fperp.y);
+        const span = Math.max(...projs) - Math.min(...projs);
+        // also check non-collinearity: depth std dev
+        const fdepths = bpts.map(b => b.x*fdir.x + b.y*fdir.y);
+        const fdMean = fdepths.reduce((a,b)=>a+b,0)/fdepths.length;
+        const fdStd = Math.sqrt(fdepths.reduce((a,b)=>a+(b-fdMean)**2,0)/fdepths.length);
+        coverCells.push({gx, gy, span, fdStd});
+      }
+    }
+
+    // Determine colour for each cell
+    for(const c of coverCells){
+      const collinear = c.fdStd < 0.5;
+      let fill, opacity;
+      if(collinear){
+        fill='rgba(255,68,68,0.25)'; opacity=0.7; // red — collinear warning
+      } else if(c.span >= optMinH && c.span <= optMaxH){
+        fill='rgba(176,255,176,0.22)'; opacity=0.85; // green — optimal
+      } else if(c.span >= optMinH){
+        fill='rgba(176,255,176,0.10)'; opacity=0.6; // pale green — acceptable wide
+      } else if(c.span >= optMinH*0.7){
+        fill='rgba(255,140,0,0.15)'; opacity=0.6; // orange — marginal
+      } else {
+        fill='rgba(255,68,68,0.18)'; opacity=0.5; // red — poor coverage
+      }
+      const svgY = -c.gy;
+      s+=`<rect x="${c.gx-gridStep/2}" y="${svgY-gridStep/2}"
+        width="${gridStep}" height="${gridStep}"
+        fill="${fill}" opacity="${opacity}" rx="${gridStep*0.15}"/>`;
+    }
+
+    // Coverage zone label
+    s+=`<text x="${me*.18}" y="${me*.18}" text-anchor="middle"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px" fill="rgba(176,255,176,0.5)">■ OPTIMAL HDOP</text>`;
+    s+=`<text x="${me*.18}" y="${me*.18+fs2*1.1}" text-anchor="middle"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px" fill="rgba(255,140,0,0.5)">■ MARGINAL</text>`;
+    s+=`<text x="${me*.18}" y="${me*.18+fs2*2.2}" text-anchor="middle"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px" fill="rgba(255,68,68,0.5)">■ POOR / COLLINEAR</text>`;
+
+    // ── CURRENT AZIMUTH FRONT LINE (for active threat direction) ──
+    const projections=bpts.map((b,i)=>({
+      i, proj: b.x*perpDir.x + b.y*perpDir.y,
+      depth: b.x*tv.x + b.y*tv.y
+    }));
+    projections.sort((a,b)=>a.proj-b.proj);
+    const frontSpan=bpts.length>1
+      ? projections[projections.length-1].proj - projections[0].proj : 0;
+    const optMin=S.eRad*0.30, optMax=S.eRad*0.50;
+    const frontOk=frontSpan>=optMin && frontSpan<=optMax;
+    const depths=projections.map(p=>p.depth);
+    const dMean=depths.reduce((a,b)=>a+b,0)/depths.length;
+    const dStd=Math.sqrt(depths.reduce((a,b)=>a+(b-dMean)**2,0)/depths.length);
+    const collinearWarn=dStd<0.5;
+    const centX=bpts.reduce((s,b)=>s+b.x,0)/bpts.length;
+    const centY=bpts.reduce((s,b)=>s+b.y,0)/bpts.length;
+
+    const fL1x=projections[0].proj*perpDir.x, fL1y=-projections[0].proj*perpDir.y;
+    const fL2x=projections[projections.length-1].proj*perpDir.x;
+    const fL2y=-projections[projections.length-1].proj*perpDir.y;
+    const depthOffset={x:dMean*tv.x, y:dMean*tv.y};
+    s+=`<line x1="${fL1x+depthOffset.x}" y1="${fL1y-depthOffset.y}"
+             x2="${fL2x+depthOffset.x}" y2="${fL2y-depthOffset.y}"
+      stroke="rgba(255,255,255,0.5)" stroke-width="${st*2}"
+      stroke-dasharray="${st*4} ${st*2}"/>`;
+    const fmx=(fL1x+fL2x)/2+depthOffset.x;
+    const fmy=(fL1y+fL2y)/2-depthOffset.y;
+    const wColor=frontOk?'rgba(176,255,176,0.9)':(collinearWarn?'rgba(255,68,68,0.9)':'rgba(255,140,0,0.9)');
+    const wLabel=collinearWarn?`⚠ COLLINEAR`:(frontOk?`FRONT ${frontSpan.toFixed(1)} KM ✓`:`FRONT ${frontSpan.toFixed(1)} KM ✗`);
+    s+=`<text x="${fmx}" y="${fmy-dot*2.5}" text-anchor="middle"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*0.82}px" fill="${wColor}">${wLabel}</text>`;
+
+    // ── DRAW BEACONS ──
+    for(let i=0;i<bpts.length;i++){
+      const bx=bpts[i].x, bsy_=sy(bpts[i].y);
+      s+=`<circle cx="${bx}" cy="${bsy_}" r="${deadZone}"
+        fill="rgba(255,68,68,0.07)" stroke="rgba(255,68,68,0.22)" stroke-width="${st*0.8}"/>`;
+      const hs=dot*1.35;
+      s+=`<polygon points="${bx},${bsy_-hs} ${bx+hs*.87},${bsy_-hs*.5} ${bx+hs*.87},${bsy_+hs*.5} ${bx},${bsy_+hs} ${bx-hs*.87},${bsy_+hs*.5} ${bx-hs*.87},${bsy_-hs*.5}"
+        fill="rgba(176,255,176,0.2)" stroke="#b0ffb0" stroke-width="${st*1.8}" style="cursor:grab"/>`;
+      s+=`<circle class="pulses" cx="${bx}" cy="${bsy_}" r="${dot*0.6}" fill="#b0ffb0"/>`;
+      s+=`<text x="${bx}" y="${bsy_-hs-dot*1.1}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*0.82}px" fill="#b0ffb0">B${i+1}</text>`;
+    }
+
+    // Worst-case annotation
+    const wcSpan_map=worstCaseSpan(bpts);
+    const wcOk_map=wcSpan_map>=optMin;
+    const wcCol=wcOk_map?'rgba(176,255,176,0.75)':'rgba(255,140,0,0.9)';
+    s+=`<text x="${-me*.88}" y="${-S.eRad*0.52+fs*.5}"
+      font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="rgba(176,255,176,0.65)">SNS BEACONS · ${S.bCount} UNITS</text>`;
+    s+=`<text x="${-me*.88}" y="${-S.eRad*0.52+fs}"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="${wcCol}">WORST-CASE FRONT: ${wcSpan_map.toFixed(1)} KM ${wcOk_map?'✓':'✗'}</text>`;
+    s+=`<text x="${-me*.88}" y="${-S.eRad*0.52+fs*1.5}"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.72}px" fill="rgba(176,255,176,0.4)">SkyGuard GNSS-denied nav</text>`;
+
+    // Sidebar info
+    const infoEl=document.getElementById('beaconInfo');
+    if(infoEl){
+      const geomStatus=collinearWarn
+        ?`<span style="color:rgba(255,68,68,.85)">⚠ NEAR COLLINEAR</span>`
+        :(frontOk?`<span style="color:#b0ffb0">✓ OK</span>`:`<span style="color:var(--acoustic)">✗ ADJUST</span>`);
+      infoEl.innerHTML=
+        `Active az (${Math.round(S.threatAz)}°) front: ${frontSpan.toFixed(1)} km · ${geomStatus}<br>`+
+        `Depth σ: ${dStd.toFixed(1)} km · Dead zone: 200 m/beacon`;
+    }
+
+  } // end beacons
+
+  // ── C2 VEHICLE ──
+  const c2x=S.vdlC2.x, c2sy_=sy(S.vdlC2.y);
+  s+=vehicleShape('triangle',c2x,c2sy_,dot*1.3,'#ffd700','VDL-1 · C2','SKYFORTRESS / SKYGUARD',`${S.vdlC2.x.toFixed(1)}, ${S.vdlC2.y.toFixed(1)} km`);
+
+  // scale bar
+  const sbX=-me*.87, sbY=me*.88;
+  s+=`<line x1="${sbX}" y1="${sbY}" x2="${sbX+gs}" y2="${sbY}" stroke="var(--muted)" stroke-width="${st*2}"/>`;
+  s+=`<line x1="${sbX}" y1="${sbY-dot}" x2="${sbX}" y2="${sbY+dot}" stroke="var(--muted)" stroke-width="${st*2}"/>`;
+  s+=`<line x1="${sbX+gs}" y1="${sbY-dot}" x2="${sbX+gs}" y2="${sbY+dot}" stroke="var(--muted)" stroke-width="${st*2}"/>`;
+  s+=`<text x="${sbX+gs/2}" y="${sbY-dot*2.5}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs2*.9}px" fill="var(--muted)">${gs} KM</text>`;
+
+  svgEl.innerHTML=s;
+
+  // ── radar advisory ──
+  {
+    const optR=optimalRadarCount(S.simTargets, S.rMode, S.rWidth);
+    const rEl=document.getElementById('radarOptAdvisory');
+    if(rEl){
+      const col=S.rCount>=optR?'#00d4ff':'var(--acoustic)';
+      const reason=S.rMode==='corridor'
+        ?`${Math.ceil(S.rWidth/90)} per ${S.rWidth}° corridor (1 per 90° arc)`
+        :(S.simTargets<4?'1 per quadrant + redundancy':'1 per simultaneous target');
+      const modeStr=S.rMode==='corridor'
+        ?`<span style="color:#00d4ff">▼ CORRIDOR ${S.rWidth}°</span> — concentrated on threat axis`
+        :`<span style="color:rgba(0,212,255,.6)">○ RING</span> — omnidirectional coverage`;
+      rEl.innerHTML=
+        `${modeStr}<br>`+
+        `Optimal: <strong style="color:#00d4ff">${optR} radar${optR>1?'s':''}</strong> · ${reason}<br>`+
+        `Current: <span style="color:${col}">${S.rCount} ${S.rCount>=optR?'✓':'✗ reduce to '+optR}</span>`;
+    }
+  }
+
+  // ── launcher advisory ──
+  {
+    const optL=optimalLauncherCount(S.simTargets, S.lMode, S.lWidth, S.eRad);
+    const maxGap=S.lCount>1?(S.eRad*0.75*Math.sin(Math.PI/S.lCount)).toFixed(1):'N/A';
+    const avgH=typeof launcherData!=='undefined'&&launcherData.length?(launcherData.reduce((a,b)=>a+b.hdop,0)/launcherData.length).toFixed(1):'—';
+    const allOk=typeof launcherData!=='undefined'&&launcherData.every(l=>l.hdop>=S.eRad*0.30);
+    const aEl=document.getElementById('launchOptAdvisory');
+    if(aEl){
+      const col=S.lCount>=optL?'#7aff9d':'var(--acoustic)';
+      const reason=S.lMode==='corridor'
+        ?`${S.simTargets} per simultaneous target (+ spare recommended)`
+        :(S.simTargets<4?'1 per quadrant + spare':'N targets + 1 spare');
+      const modeStr=S.lMode==='corridor'
+        ?`<span style="color:#7aff9d">▼ CORRIDOR ${S.lWidth}°</span> — pre-positioned on threat axis`
+        :`<span style="color:rgba(122,255,157,.6)">○ RING</span> — omnidirectional coverage`;
+      aEl.innerHTML=
+        `${modeStr}<br>`+
+        `Optimal: <strong style="color:#7aff9d">${optL} launcher${optL>1?'s':''}</strong> · ${reason}<br>`+
+        `HDOP: <span style="color:${allOk?'#7aff9d':'var(--acoustic)'}">${avgH} km ${allOk?'✓':'✗'}</span> · `+
+        `Current: <span style="color:${col}">${S.lCount} ${S.lCount>=optL?'✓':'✗ reduce to '+optL}</span>`;
+    }
+  }
+
+  // ── saturation advisory + stats ──
+  {
+    const optR=optimalRadarCount(S.simTargets, S.rMode, S.rWidth);
+    const optL=optimalLauncherCount(S.simTargets, S.lMode, S.lWidth, S.eRad);
+    const radarSat=S.rCount<S.simTargets;
+    const launchSat=S.lCount<S.simTargets;
+    const anySat=radarSat||launchSat;
+    const fullyCapable=S.rCount>=optR&&S.lCount>=optL;
+
+    // Update stats row
+    const stEl=document.getElementById('stat-st');
+    const rnEl=document.getElementById('stat-rn');
+    const lnEl=document.getElementById('stat-ln');
+    const satEl=document.getElementById('stat-sat');
+    if(stEl) stEl.textContent=S.simTargets;
+    if(rnEl){
+      rnEl.textContent=optR;
+      rnEl.className='v '+(S.rCount>=optR?'blue':'red');
+    }
+    if(lnEl){
+      lnEl.textContent=optL;
+      lnEl.className='v '+(S.lCount>=optL?'green':'red');
+    }
+    if(satEl){
+      if(anySat){
+        satEl.textContent='SATURATED';
+        satEl.className='v red';
+      } else if(!fullyCapable){
+        satEl.textContent='MARGINAL';
+        satEl.className='v';
+        satEl.style.color='var(--acoustic)';
+      } else {
+        satEl.textContent='CAPABLE';
+        satEl.className='v green';
+        satEl.style.color='';
+      }
+    }
+
+    // Saturation advisory panel
+    const advEl=document.getElementById('saturationAdvisory');
+    if(advEl){
+      if(anySat){
+        const issues=[];
+        if(radarSat) issues.push(`<span style="color:var(--threat)">⚠ ${S.simTargets-S.rCount} target(s) untracked — add ${S.simTargets-S.rCount} radar unit(s)</span>`);
+        if(launchSat) issues.push(`<span style="color:var(--threat)">⚠ ${S.simTargets-S.lCount} target(s) unengaged — add ${S.simTargets-S.lCount} launcher(s)</span>`);
+        advEl.innerHTML=`<strong style="color:var(--threat)">SATURATION ATTACK RISK</strong><br>${issues.join('<br>')}`;
+      } else if(!fullyCapable){
+        advEl.innerHTML=`<span style="color:var(--acoustic)">△ MARGINAL — system can engage ${S.simTargets} targets but lacks recommended spare capacity</span>`;
+      } else {
+        advEl.innerHTML=`<span style="color:var(--engagement)">✓ CAPABLE — ${S.simTargets} simultaneous target${S.simTargets>1?'s':''} within system capacity</span>`;
+      }
+    }
+  }
+
+  // ── beacon advisory ──
+  {
+    const optCount = optimalBeaconCount(S.eRad);
+    const bptsNow = S.vdlBeacons.slice(0, S.bCount);
+    const wcSpan = worstCaseSpan(bptsNow);
+    const optMin_ = S.eRad * 0.30;
+    const wcOk = wcSpan >= optMin_;
+    const optEl = document.getElementById('beaconOptAdvisory');
+    if(optEl){
+      const optColor = S.bCount >= optCount ? '#b0ffb0' : 'var(--acoustic)';
+      const wcColor = wcOk ? '#b0ffb0' : 'rgba(255,140,0,.85)';
+      optEl.innerHTML=
+        `Optimal for omnidirectional: <strong style="color:#b0ffb0">${optCount} beacons</strong><br>`+
+        `Ring: ${(S.eRad*0.52).toFixed(1)} km · min front ${optMin_.toFixed(0)} km<br>`+
+        `Worst-case front (all az): <span style="color:${wcColor}">${wcSpan.toFixed(1)} km ${wcOk?'✓':'✗'}</span><br>`+
+        `Current: <span style="color:${optColor}">${S.bCount} ${S.bCount>=optCount?'✓':'✗ need '+optCount}</span>`;
+    }
+  }
+
+  // sidebar coords
+  document.getElementById('coord-c2').textContent=`${S.vdlC2.x.toFixed(1)}, ${S.vdlC2.y.toFixed(1)} km from asset`;
+  for(let i=0;i<S.rCount;i++){
+    const el=document.getElementById(`coord-radar-${i}`);
+    if(el) el.textContent=`${S.vdlRadars[i].x.toFixed(1)}, ${S.vdlRadars[i].y.toFixed(1)} km from asset`;
+  }
+  for(let i=0;i<S.lCount;i++){
+    const el=document.getElementById(`coord-launch-${i}`);
+    if(el && launcherData[i]){
+      const ld=launcherData[i];
+      const ttiStr=ld.feasible
+        ?`TTI ${ld.timeToIntercept.toFixed(1)} min · ∠${ld.pursuitAngle.toFixed(0)}°`
+        :'INFEASIBLE';
+      el.textContent=`${ld.lx.toFixed(1)}, ${ld.ly.toFixed(1)} km · ${ttiStr}`;
+    }
+  }
+
+  updateTimeline(minTTI);
+}
+
+function fmtT(s){return s>=60?(s/60).toFixed(1)+' min':Math.round(s)+'s';}
+
+function updateTimeline(minTTI){
+  const spd=S.speed/3.6;
+  const tA=(S.aRing-S.aRad)*1000/spd;   // seconds: acoustic detection
+  const rNorthEdge=Math.max(...S.vdlRadars.slice(0,S.rCount).map(r=>r.y+S.rRad));
+  const tR=rNorthEdge*1000/spd;          // seconds: radar confirmation
+  const tEng=Math.max(0,(S.aRing-S.eRad)*1000/spd); // seconds: engagement window open
+  const tTerm=S.tRad*1000/spd;           // seconds: terminal phase
+  const tTTI=isFinite(minTTI)?(minTTI*60):null; // seconds: best TTI
+  const maxT=tA;
+
+  document.getElementById('t-acoustic').textContent=fmtT(tA);
+  document.getElementById('t-radar').textContent=tR>0?fmtT(tR):'<10s';
+  document.getElementById('t-launch').textContent=fmtT(tEng);
+  document.getElementById('t-terminal').textContent=tTTI?fmtT(tTTI):'—';
+
+  document.getElementById('bar-acoustic').style.width='100%';
+  document.getElementById('bar-radar').style.width=Math.max(5,tR/maxT*100)+'%';
+  document.getElementById('bar-launch').style.width=Math.max(5,tEng/maxT*100)+'%';
+  document.getElementById('bar-terminal').style.width=tTTI?Math.max(3,tTTI/maxT*100)+'%':'5%';
+
+  document.getElementById('stat-aw').textContent=(tA/60).toFixed(1)+' min';
+  document.getElementById('stat-rc').textContent=tR>0?(tR/60).toFixed(1)+' min':'<30s';
+  document.getElementById('stat-ew').textContent=tEng>0?(tEng/60).toFixed(1)+' min':'marginal';
+  // Best TTI — colour red if worse than engagement window
+  const liEl=document.getElementById('stat-li');
+  if(liEl){
+    liEl.textContent=isFinite(minTTI)?minTTI.toFixed(1)+' min':'N/A';
+    liEl.className='v '+(isFinite(minTTI)&&minTTI<(tEng/60)?'green':(isFinite(minTTI)?'':'red'));
+    liEl.style.color=isFinite(minTTI)&&minTTI>(tEng/60)?'var(--acoustic)':'';
+  }
+}
+
+rebuildRadarCards();
+rebuildLaunchCards();
+render();
+
+// ── LOCALISATION ──
+const LANG = {
+  en: {
+    eyebrow:'▲ STRAYA B.V. · APOS C-UAS II · Sprint 1 — VDL Mobile Deployment',
+    h1_a:'Acoustic', h1_r:'Radar', h1_i:'Intercept',
+    h1_rest:'Three-Vehicle Mobile Configuration',
+    subtitle:'Three VDL tactical vehicles: C2 command post · Radar unit · Interceptor launcher. Threat ingress from north ▼.',
+    hint_drag:'Drag', hint_c2:'C2 vehicle', hint_radar:'Radar units (VDL-R1…4)',
+    hint_launch:'Launcher containers (VDL-L1…6)', hint_map:'anywhere on the map',
+    drag_repos:'DRAG TO REPOSITION',
+    ph_layers:'LAYER VISIBILITY', ph_vehicles:'VDL VEHICLE POSITIONS',
+    ph_acoustic:'ACOUSTIC NETWORK', ph_radar:'RADAR COVERAGE',
+    ph_beacons:'SNS BEACONS (SINELINK)', ph_engagement:'ENGAGEMENT',
+    ph_threat:'THREAT PARAMETERS',
+    lyr_acoustic:'Acoustic (SkySense)', lyr_radar:'Radar (ContraDrone)',
+    lyr_beacons:'SNS Beacons (SineLink)', lyr_engagement:'Engagement Zone',
+    lyr_terminal:'Terminal (Dremian)', lyr_threat:'Threat Corridor',
+    veh_c2:'VDL-1 · C2 COMMAND',
+    veh_c2_role:'Commander + pilot station · SkyFortress C2 · SkyGuard · SkyMap · SineLink hub',
+    lbl_det_rad:'Detection radius', lbl_dep_ring:'Deployment ring',
+    lbl_sensor_count:'Sensor count', lbl_radar_count:'Radar unit count',
+    lbl_beacon_count:'Beacon count', lbl_max_range:'Max intercept range',
+    lbl_launch_count:'Launcher count', lbl_term_rad:'Terminal guidance radius',
+    lbl_i_speed:'Interceptor speed', lbl_tgt_speed:'Target speed',
+    lbl_thr_az:'Threat azimuth (primary)', lbl_sim_tgt:'Simultaneous targets',
+    btn_reset:'↺ RESET TO OPTIMAL RING',
+    leg_c2:'C2 datalink (SineLink/MAVLink)', leg_radar:'Radar track feed',
+    leg_intercept:'Intercept vector', leg_acoustic:'Acoustic alert (LoRa mesh)',
+    leg_terminal:'Terminal guidance (Dremian)', leg_beacon:'SNS beacon front (SineLink)',
+    leg_hdop:'HDOP butterfly (good accuracy zone)',
+    tl_head:'▶ ENGAGEMENT TIMELINE · auto-calculated from geometry & threat speed',
+    tl_acoustic:'T− acoustic', tl_radar:'T− radar',
+    tl_launch:'T− launch', tl_tti:'T− TTI best',
+    stat_aw:'Acoustic warning', stat_rw:'Radar window',
+    stat_ew:'Engagement window', stat_tti:'Best TTI',
+    stat_st:'Simultaneous targets', stat_rn:'Radars needed',
+    stat_ln:'Launchers needed', stat_sat:'Saturation status',
+    note_head:'Three-vehicle CONOPS:',
+    note_body:'VDL-1 C2 stays rearward (protected), running SkyFortress/SkyGuard/SkyMap. VDL-2 radar deploys forward-flanking for best threat coverage angle. VDL-3 launcher positions near the 30 km engagement boundary — maximising intercept distance from defended asset, minimising interceptor flight time. All three linked via <strong>SineLink MAVLink (freq-hopping, encrypted)</strong>. Dremian terminal guidance closes the engagement in GNSS-denied / low-vis conditions. <strong>MoD spec:</strong> 150–400 kg · fixed-wing · 100–600 km/h · 30 km engagement range · GNSS-denied capable.',
+    langBtn:'🇺🇦 УКР',
+  },
+  uk: {
+    eyebrow:'▲ STRAYA B.V. · APOS C-UAS II · Спринт 1 — Мобільне розгортання VDL',
+    h1_a:'Акустика', h1_r:'Радар', h1_i:'Перехоплення',
+    h1_rest:'Конфігурація трьох тактичних машин',
+    subtitle:'Три тактичні машини VDL: командний пункт C2 · Радарна одиниця · Пускова установка. Загроза з півночі ▼.',
+    hint_drag:'Перетягніть', hint_c2:'машину C2', hint_radar:'Радарні одиниці (VDL-R1…4)',
+    hint_launch:'Пускові установки (VDL-L1…6)', hint_map:'будь-куди на карті',
+    drag_repos:'ПЕРЕТЯГНІТЬ ДЛЯ ПЕРЕМІЩЕННЯ',
+    ph_layers:'ШАРИ ВІДОБРАЖЕННЯ', ph_vehicles:'ПОЗИЦІЇ МАШИН VDL',
+    ph_acoustic:'АКУСТИЧНА МЕРЕЖА', ph_radar:'РАДАРНЕ ПОКРИТТЯ',
+    ph_beacons:'SNS МАЯКИ (SINELINK)', ph_engagement:'ПЕРЕХОПЛЕННЯ',
+    ph_threat:'ПАРАМЕТРИ ЗАГРОЗИ',
+    lyr_acoustic:'Акустика (SkySense)', lyr_radar:'Радар (ContraDrone)',
+    lyr_beacons:'SNS Маяки (SineLink)', lyr_engagement:'Зона перехоплення',
+    lyr_terminal:'Термінальне (Dremian)', lyr_threat:'Коридор загрози',
+    veh_c2:'VDL-1 · КОМАНДНИЙ ПУНКТ C2',
+    veh_c2_role:'Командир + оператор · SkyFortress C2 · SkyGuard · SkyMap · вузол SineLink',
+    lbl_det_rad:'Радіус виявлення', lbl_dep_ring:'Радіус кільця розгортання',
+    lbl_sensor_count:'Кількість сенсорів', lbl_radar_count:'Кількість радарів',
+    lbl_beacon_count:'Кількість маяків', lbl_max_range:'Макс. дальність перехоплення',
+    lbl_launch_count:'Кількість пускових установок', lbl_term_rad:'Радіус термінального наведення',
+    lbl_i_speed:'Швидкість перехоплювача', lbl_tgt_speed:'Швидкість цілі',
+    lbl_thr_az:'Азимут загрози (основний)', lbl_sim_tgt:'Одночасних цілей',
+    btn_reset:'↺ СКИНУТИ ДО ОПТИМАЛЬНОГО КІЛЬЦЯ',
+    leg_c2:'Канал C2 (SineLink/MAVLink)', leg_radar:'Дані радарного стеження',
+    leg_intercept:'Вектор перехоплення', leg_acoustic:'Акустичне сповіщення (LoRa)',
+    leg_terminal:'Термінальне наведення (Dremian)', leg_beacon:'Фронт маяків SNS (SineLink)',
+    leg_hdop:'Зона HDOP (оптимальна точність позиціювання)',
+    tl_head:'▶ ЧАСОВА ШКАЛА УРАЖЕННЯ · авторозрахунок за геометрією та швидкістю',
+    tl_acoustic:'T− акустика', tl_radar:'T− радар',
+    tl_launch:'T− запуск', tl_tti:'T− TTI найкраще',
+    stat_aw:'Акустичне попередження', stat_rw:'Вікно радарного виявлення',
+    stat_ew:'Вікно перехоплення', stat_tti:'Найкращий TTI',
+    stat_st:'Одночасних цілей', stat_rn:'Потрібно радарів',
+    stat_ln:'Потрібно пускових', stat_sat:'Статус насичення',
+    note_head:'Концепція операцій — три машини:',
+    note_body:'VDL-1 C2 — позаду (захищена позиція), запускає SkyFortress/SkyGuard/SkyMap. VDL-2 радар — розгортається вперед-фланговою для максимального кута покриття. VDL-3 пускова — позиціюється біля межі 30 км — максимізація дистанції від захищеного об\'єкту, мінімізація часу польоту перехоплювача. Усі три з\'єднані через <strong>SineLink MAVLink (стрибки по частотах, шифрування)</strong>. Термінальне наведення Dremian завершує ураження в умовах придушення GNSS. <strong>Специф. МОУ:</strong> 150–400 кг · фіксоване крило · 100–600 км/год · 30 км дальність · робота без GNSS.',
+    langBtn:'🇬🇧 ENG',
+  }
+};
+
+let currentLang = 'en';
+
+function applyLang(lang){
+  const t = LANG[lang];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key = el.getAttribute('data-i18n');
+    if(t[key] !== undefined) el.innerHTML = t[key];
+  });
+  const btn = document.getElementById('langBtn');
+  if(btn) btn.textContent = t.langBtn;
+  document.documentElement.lang = lang;
+  currentLang = lang;
+}
+
+document.getElementById('langBtn').addEventListener('click',()=>{
+  applyLang(currentLang==='en'?'uk':'en');
+});
+
+})();
+</script>
+</body>
+</html>
