@@ -223,7 +223,7 @@ input[type=range].red{accent-color:var(--threat);}
     <div class="sidebar">
 
       <!-- LAYER TOGGLES -->
-      <details class="panel" open>
+      <details class="panel">
         <summary><div class="dot" style="background:var(--fg)"></div><span data-i18n="ph_layers">LAYER VISIBILITY</span></summary>
         <div class="panel-body">
           <div class="toggle-row">
@@ -239,7 +239,7 @@ input[type=range].red{accent-color:var(--threat);}
       </details>
 
       <!-- VDL VEHICLE POSITIONS -->
-      <details class="panel" open>
+      <details class="panel">
         <summary><div class="dot" style="background:var(--fg)"></div><span data-i18n="ph_vehicles">VDL VEHICLE POSITIONS</span></summary>
         <div class="panel-body">
           <div class="veh-grid">
@@ -261,13 +261,12 @@ input[type=range].red{accent-color:var(--threat);}
         <div class="panel-body">
           <!-- Mode toggle -->
           <div style="display:flex;gap:4px;margin-bottom:8px;">
-            <button id="aModeCorridor" class="amode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--acoustic);background:rgba(255,140,0,.12);color:var(--acoustic);">▼ CORRIDOR</button>
+            <button id="aModeCorridor" class="amode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--acoustic);background:rgba(255,140,0,.12);color:var(--acoustic);">▦ ZONE FILL</button>
             <button id="aModeRing" class="amode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">○ FULL RING</button>
           </div>
-          <div class="ctrl-row">
-            <div class="ctrl-label"><span><span data-i18n="lbl_det_rad">Detection radius</span></span><span class="val orange" id="aRadVal">1.5 km</span></div>
-            <input type="range" class="orange" id="aRad" min="0.5" max="3" step="0.1" value="1.5">
-          </div>
+
+          <!-- Single-channel sensors (remote early warning) -->
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:rgba(255,140,0,.8);letter-spacing:.1em;margin-bottom:4px;">◉ SINGLE-CHANNEL <span style="color:var(--muted);font-size:8px;">REMOTE · SET &amp; FORGET · AZIMUTH+ELEV ONLY</span></div>
           <div class="ctrl-row">
             <div class="ctrl-label"><span><span data-i18n="lbl_dep_ring">Deployment ring</span></span><span class="val orange" id="aRingVal">45 km</span></div>
             <input type="range" class="orange" id="aRing" min="10" max="70" step="1" value="45">
@@ -277,9 +276,28 @@ input[type=range].red{accent-color:var(--threat);}
             <input type="range" class="orange" id="aWidth" min="20" max="180" step="5" value="60">
           </div>
           <div class="ctrl-row">
-            <div class="ctrl-label"><span><span data-i18n="lbl_sensor_count">Sensor count</span></span><span class="val orange" id="aCountVal">12</span></div>
+            <div class="ctrl-label"><span><span data-i18n="lbl_sensor_count">Count (min 3 for trajectory)</span></span><span class="val orange" id="aCountVal">12</span></div>
             <input type="range" class="orange" id="aCount" min="2" max="100" step="1" value="12">
           </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Detection radius</span><span class="val orange" id="aRadVal">1.5 km</span></div>
+            <input type="range" class="orange" id="aRad" min="0.5" max="3" step="0.1" value="1.5">
+          </div>
+          <div style="margin-top:4px;">
+            <button id="resetAcoustic" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--acoustic);background:rgba(255,140,0,.06);border:1px solid rgba(255,140,0,.25);padding:4px 8px;cursor:pointer;width:100%;">↺ RESET TO OPTIMAL ZONE</button>
+          </div>
+
+          <!-- Multi-channel sensors (near C2, triangulation) -->
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:rgba(255,200,80,.9);letter-spacing:.1em;margin:8px 0 4px;border-top:1px solid var(--border);padding-top:8px;">⊕ MULTI-CHANNEL <span style="color:var(--muted);font-size:8px;">NEAR C2 · FULL TRIANGULATION · MAINTENANCE ACCESS</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Count (near C2/radar)</span><span class="val" style="color:rgba(255,200,80,.9)" id="mcCountVal">3</span></div>
+            <input type="range" style="accent-color:rgba(255,200,80,.9)" id="mcCount" min="0" max="8" step="1" value="3">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Spread radius (m) — min 20 m baseline</span><span class="val" style="color:rgba(255,200,80,.9)" id="mcRadVal">200 m</span></div>
+            <input type="range" style="accent-color:rgba(255,200,80,.9)" id="mcRad" min="20" max="2000" step="10" value="200">
+          </div>
+
           <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.65;margin-top:6px;border-top:1px solid var(--border);padding-top:6px;" id="acousticAdvisory">—</div>
           <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
         </div>
@@ -290,21 +308,21 @@ input[type=range].red{accent-color:var(--threat);}
         <summary><div class="dot" style="background:var(--radar)"></div><span data-i18n="ph_radar">RADAR COVERAGE</span></summary>
         <div class="panel-body">
           <div style="display:flex;gap:4px;margin-bottom:8px;">
-            <button id="rModeCorridor" class="rmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">▼ CORRIDOR</button>
-            <button id="rModeRing" class="rmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--radar);background:rgba(0,212,255,.10);color:var(--radar);">○ RING</button>
+            <button id="rModeCorridor" class="rmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--radar);background:rgba(0,212,255,.10);color:var(--radar);">▼ CORRIDOR</button>
+            <button id="rModeRing" class="rmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">○ RING</button>
           </div>
           <div class="ctrl-row">
             <div class="ctrl-label"><span>Detection radius</span><span class="val blue" id="rRadVal">15 km</span></div>
             <input type="range" class="blue" id="rRad" min="5" max="40" step="1" value="15">
           </div>
-          <div class="ctrl-row" id="rCorridorWidthRow" style="display:none;">
+          <div class="ctrl-row" id="rCorridorWidthRow" style="display:flex;">
             <div class="ctrl-label"><span>Corridor width (°)</span><span class="val blue" id="rWidthVal">90°</span></div>
             <input type="range" class="blue" id="rWidth" min="20" max="180" step="5" value="90">
           </div>
           <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0 6px;border-bottom:1px solid var(--border);margin-bottom:6px;" id="radarOptAdvisory">—</div>
           <div class="ctrl-row">
-            <div class="ctrl-label"><span><span data-i18n="lbl_radar_count">Radar unit count</span></span><span class="val blue" id="rCountVal">4</span></div>
-            <input type="range" class="blue" id="rCount" min="1" max="6" step="1" value="4">
+            <div class="ctrl-label"><span><span data-i18n="lbl_radar_count">Radar unit count</span></span><span class="val blue" id="rCountVal">1</span></div>
+            <input type="range" class="blue" id="rCount" min="1" max="10" step="1" value="1">
           </div>
           <div style="margin-top:4px;">
             <button id="resetRadars" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#00d4ff;background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.25);padding:4px 8px;cursor:pointer;width:100%;"><span data-i18n="btn_reset">↺ RESET TO OPTIMAL RING</span></button>
@@ -337,17 +355,17 @@ input[type=range].red{accent-color:var(--threat);}
             <input type="range" class="green" id="eRad" min="10" max="40" step="1" value="30">
           </div>
           <div style="display:flex;gap:4px;margin-bottom:8px;margin-top:4px;">
-            <button id="lModeCorridor" class="lmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">▼ CORRIDOR</button>
-            <button id="lModeRing" class="lmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">○ RING</button>
+            <button id="lModeCorridor" class="lmode-btn active" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">▼ CORRIDOR</button>
+            <button id="lModeRing" class="lmode-btn" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;padding:5px 4px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">○ RING</button>
           </div>
-          <div class="ctrl-row" id="lCorridorWidthRow" style="display:none;">
+          <div class="ctrl-row" id="lCorridorWidthRow" style="display:flex;">
             <div class="ctrl-label"><span>Corridor width (°)</span><span class="val green" id="lWidthVal">90°</span></div>
             <input type="range" class="green" id="lWidth" min="20" max="180" step="5" value="90">
           </div>
           <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6;padding:4px 0 6px;border-bottom:1px solid var(--border);margin-bottom:6px;" id="launchOptAdvisory">—</div>
           <div class="ctrl-row">
-            <div class="ctrl-label"><span><span data-i18n="lbl_launch_count">Launcher count</span></span><span class="val green" id="lCountVal">4</span></div>
-            <input type="range" class="green" id="lCount" min="1" max="6" step="1" value="4">
+            <div class="ctrl-label"><span><span data-i18n="lbl_launch_count">Launcher count</span></span><span class="val green" id="lCountVal">1</span></div>
+            <input type="range" class="green" id="lCount" min="1" max="6" step="1" value="1">
           </div>
           <div style="margin-top:4px;">
             <button id="resetLaunchers" style="font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#7aff9d;background:rgba(122,255,157,.06);border:1px solid rgba(122,255,157,.25);padding:4px 8px;cursor:pointer;width:100%;">↺ RESET TO OPTIMAL RING</button>
@@ -358,7 +376,12 @@ input[type=range].red{accent-color:var(--threat);}
           </div>
           <div class="ctrl-row">
             <div class="ctrl-label"><span><span data-i18n="lbl_i_speed">Interceptor speed</span></span><span class="val green" id="iSpeedVal">250 km/h</span></div>
-            <input type="range" class="green" id="iSpeed" min="100" max="600" step="10" value="250">
+            <input type="range" class="green" id="iSpeed" min="100" max="700" step="10" value="250">
+          </div>
+          <!-- Interceptor type presets -->
+          <div style="display:flex;gap:4px;margin-top:2px;">
+            <button id="iTypeProp" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">⚙ FP-5 PROP<br><span style="font-size:7px;opacity:.7">250 km/h</span></button>
+            <button id="iTypeJet" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">🔥 FP-5 JET<br><span style="font-size:7px;opacity:.7">500 km/h</span></button>
           </div>
           <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
         </div>
@@ -370,7 +393,7 @@ input[type=range].red{accent-color:var(--threat);}
         <div class="panel-body">
           <div class="ctrl-row">
             <div class="ctrl-label"><span><span data-i18n="lbl_tgt_speed">Target speed</span></span><span class="val red" id="speedVal">180 km/h</span></div>
-            <input type="range" class="red" id="speed" min="100" max="600" step="10" value="180">
+            <input type="range" class="red" id="speed" min="100" max="700" step="10" value="180">
           </div>
           <div class="ctrl-row">
             <div class="ctrl-label"><span><span data-i18n="lbl_thr_az">Threat azimuth (primary)</span></span><span class="val red" id="threatAzVal">000° N</span></div>
@@ -581,22 +604,23 @@ function nearestLauncher(launchers, count, interceptX, interceptY){
   return {idx, dist:minD};
 }
 
-const OPTIMAL_RCOUNT = optimalRadarCount(1,'ring',90);  // 4
-const OPTIMAL_LCOUNT = optimalLauncherCount(1,'ring',90,30); // 4 (N+1 where N=1, but max(4,...) = 4)
+const OPTIMAL_RCOUNT = optimalRadarCount(1,'corridor',90);  // 1 for corridor
+const OPTIMAL_LCOUNT = optimalLauncherCount(1,'corridor',90,30); // 1 for corridor
 const OPTIMAL_BCOUNT = optimalBeaconCount(30);  // 8
 
 const S = {
   aRad:1.5, aRing:45, aCount:12, aMode:'corridor', aWidth:60,
-  rRad:15, rCount:OPTIMAL_RCOUNT, rMode:'ring', rWidth:90,
-  lCount:OPTIMAL_LCOUNT, lMode:'ring', lWidth:90,
+  mcCount:3, mcRad:0.2,
+  rRad:15, rCount:OPTIMAL_RCOUNT, rMode:'corridor', rWidth:90,
+  lCount:OPTIMAL_LCOUNT, lMode:'corridor', lWidth:90,
   bCount:OPTIMAL_BCOUNT,
   eRad:30, tRad:1, speed:180, iSpeed:250,
   threatAz:0, simTargets:1,
   layers:{acoustic:true,radar:true,beacons:true,engagement:true,terminal:true,threat:true},
   vdlC2:       {x:0,  y:-5},
-  vdlRadars:   defaultRadarPos(4, 30),
-  vdlLaunchers:defaultLauncherPos(6, 30),
-  vdlBeacons:  defaultBeaconPos(12, 30)
+  vdlRadars:   defaultCorridorPos(10, 30*0.55, 90, 0),   // pre-alloc 10, corridor facing N
+  vdlLaunchers:defaultCorridorPos(6,  30*0.75, 90, 0),   // pre-alloc 6, corridor facing N
+  vdlBeacons:  defaultBeaconPos(12, 30)                   // pre-alloc 12, optimal ring
 };
 
 let drag=null;
@@ -655,6 +679,19 @@ function bs(id,key,suf,dec){
 }
 bs('aRad','aRad',' km',true);bs('aRing','aRing',' km',false);bs('aCount','aCount','',false);
 bs('aWidth','aWidth','°',false);
+bs('mcCount','mcCount','',false);
+// mcRad: slider is in metres, state is in km
+(function(){
+  const el=document.getElementById('mcRad');
+  const vEl=document.getElementById('mcRadVal');
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    const m=parseInt(el.value);
+    S.mcRad=m/1000;
+    if(vEl) vEl.textContent=m>=1000?(m/1000).toFixed(1)+' km':m+' m';
+    render();
+  });
+})();
 
 // Acoustic mode toggle
 ['aModeCorridor','aModeRing'].forEach(id=>{
@@ -753,8 +790,28 @@ function makeToggle(corridorId, ringId, modeKey, widthKey, rowId, accentColor, a
   });
 }
 
-// Width slider bindings
+// reset acoustic to optimal
+document.getElementById('resetAcoustic').addEventListener('click',()=>{
+  if(S.aMode==='corridor'){
+    // Optimal corridor: enough sensors to fill zone at 3.5km spacing across arc
+    const arcLen=2*Math.PI*S.aRing*(S.aWidth/360);
+    const rows=2; // always 2 rows for trajectory
+    const perRow=Math.max(3,Math.ceil(arcLen/3.5));
+    const newCount=Math.min(100, rows*perRow);
+    S.aCount=newCount;
+    const el=document.getElementById('aCount'); if(el) el.value=newCount;
+    const vEl=document.getElementById('aCountVal'); if(vEl) vEl.textContent=newCount;
+  } else {
+    // Optimal ring: gapless
+    const newCount=Math.min(100,Math.ceil(2*Math.PI*S.aRing/(2*S.aRad)));
+    S.aCount=newCount;
+    const el=document.getElementById('aCount'); if(el) el.value=newCount;
+    const vEl=document.getElementById('aCountVal'); if(vEl) vEl.textContent=newCount;
+  }
+  render();
+});
 bs('rWidth','rWidth','°',false);
+bs('rRad','rRad',' km',false);
 bs('lWidth','lWidth','°',false);
 
 // Corridor position helpers
@@ -828,6 +885,27 @@ document.getElementById('resetBeacons').addEventListener('click',()=>{
 });
 bs('eRad','eRad',' km',false);bs('tRad','tRad',' km',true);bs('speed','speed',' km/h',false);
 bs('iSpeed','iSpeed',' km/h',false);
+
+// Interceptor type presets
+(function(){
+  const propBtn=document.getElementById('iTypeProp');
+  const jetBtn=document.getElementById('iTypeJet');
+  const speedEl=document.getElementById('iSpeed');
+  const speedValEl=document.getElementById('iSpeedVal');
+  function setType(isProp){
+    const spd=isProp?250:500;
+    S.iSpeed=spd;
+    if(speedEl) speedEl.value=spd;
+    if(speedValEl) speedValEl.textContent=spd+' km/h';
+    const onStyle='flex:1;font-family:Share Tech Mono,monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);';
+    const offStyle='flex:1;font-family:Share Tech Mono,monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);';
+    if(propBtn) propBtn.style.cssText=isProp?onStyle:offStyle;
+    if(jetBtn) jetBtn.style.cssText=isProp?offStyle:onStyle;
+    render();
+  }
+  if(propBtn) propBtn.addEventListener('click',()=>setType(true));
+  if(jetBtn) jetBtn.addEventListener('click',()=>setType(false));
+})();
 
 // azimuth special binding
 (function(){
@@ -1084,29 +1162,38 @@ function render(){
   }
 
   // ── ACOUSTIC SENSORS ──
-  // Two modes:
-  // CORRIDOR: sensors concentrated along threat axis — operationally realistic,
-  //   matches SkySense deployment doctrine (cues radar, not perimeter barrier)
-  // RING: uniform ring — shows coverage gaps honestly
+  // ZONE fill (Ivan: "fill the zone, not a line") — sensors distributed in a 2D
+  // area so multiple simultaneous detections give trajectory, not just azimuth.
+  // RING: uniform perimeter ring
   if(S.layers.acoustic){
-    const tv=threatVec(); // primary threat direction unit vector
+    const tv=threatVec();
 
-    // Compute sensor positions based on mode
     const apts=[];
     if(S.aMode==='corridor'){
-      // Sensors arranged in a fan along threat azimuth ± aWidth/2 degrees
-      // Distributed along an arc at aRing radius
-      // Center of fan points toward threat (sensors face the incoming threat)
-      const halfWidthRad = (S.aWidth/2) * Math.PI/180;
-      // Base angle: toward threat source (opposite of tv)
-      const baseAngle = Math.atan2(tv.y, tv.x); // angle pointing IN threat direction
-      for(let i=0;i<S.aCount;i++){
-        const t = S.aCount>1 ? i/(S.aCount-1) : 0.5;
-        const a = baseAngle - halfWidthRad + t * halfWidthRad*2;
-        apts.push([S.aRing*Math.cos(a), S.aRing*Math.sin(a)]);
+      // 2D ZONE fill along threat axis:
+      // Sensors arranged in a grid/scattered zone at aRing depth,
+      // spanning aWidth degrees wide AND aRing*0.3 km deep (multiple rows)
+      // so that simultaneous detections from different rows give trajectory.
+      const halfWidthRad=(S.aWidth/2)*Math.PI/180;
+      const baseAngle=Math.atan2(tv.y,tv.x);
+      const perpAngle=baseAngle+Math.PI/2;
+      // Use 2-3 rows at different depths for trajectory resolution
+      const rows=Math.max(2,Math.ceil(Math.sqrt(S.aCount/3)));
+      const cols=Math.ceil(S.aCount/rows);
+      const depthSpread=S.aRing*0.22; // depth of zone (radial spread)
+      let placed=0;
+      for(let row=0;row<rows&&placed<S.aCount;row++){
+        const depthOffset=row/(Math.max(rows-1,1))*depthSpread - depthSpread/2;
+        const rowR=S.aRing+depthOffset;
+        const rowCount=Math.min(cols, S.aCount-placed);
+        for(let col=0;col<rowCount;col++){
+          const t=rowCount>1?col/(rowCount-1):0.5;
+          const a=baseAngle-halfWidthRad+t*halfWidthRad*2;
+          apts.push([rowR*Math.cos(a), rowR*Math.sin(a)]);
+          placed++;
+        }
       }
     } else {
-      // Full ring — uniform spacing
       for(let i=0;i<S.aCount;i++){
         const a=(2*Math.PI*i/S.aCount);
         apts.push([S.aRing*Math.cos(a), S.aRing*Math.sin(a)]);
@@ -1182,14 +1269,53 @@ function render(){
       }
     }
 
-    // Sensor dots
+    // Sensor dots — single-channel
     for(const [x,y] of apts){
       s+=`<circle class="pulses" cx="${x}" cy="${-y}" r="${dot*.75}" fill="var(--acoustic)"/>`;
     }
 
+    // ── MULTI-CHANNEL SENSORS — near C2, full triangulation ──
+    // Placed in a small cluster around C2 position at mcRad spread
+    if(S.mcCount>0){
+      const mcPts=[];
+      for(let i=0;i<S.mcCount;i++){
+        const a=(2*Math.PI*i/S.mcCount)-Math.PI/2;
+        mcPts.push([
+          S.vdlC2.x + S.mcRad*Math.cos(a),
+          S.vdlC2.y + S.mcRad*Math.sin(a)
+        ]);
+      }
+      // Connection lines between multi-channel sensors (triangulation mesh)
+      for(let i=0;i<mcPts.length;i++){
+        for(let j=i+1;j<mcPts.length;j++){
+          s+=`<line x1="${mcPts[i][0]}" y1="${-mcPts[i][1]}"
+            x2="${mcPts[j][0]}" y2="${-mcPts[j][1]}"
+            stroke="rgba(255,200,80,.18)" stroke-width="${st}" stroke-dasharray="${st*3} ${st*3}"/>`;
+        }
+      }
+      // Detection bubbles — slightly larger, gold colour, with estimated 1km range ring
+      for(const [x,y] of mcPts){
+        // Estimated detection range ring (~1 km, faint)
+        s+=`<circle cx="${x}" cy="${-y}" r="1.0"
+          fill="rgba(255,200,80,.025)" stroke="rgba(255,200,80,.15)"
+          stroke-width="${st}" stroke-dasharray="${st*3} ${st*4}"/>`;
+        s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad*1.2}"
+          fill="rgba(255,200,80,.05)" stroke="rgba(255,200,80,.55)"
+          stroke-width="${st*1.6}" opacity=".85"/>`;
+        s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,200,80,.25)',`${st*4} ${st*5}`,st*.8);
+        s+=`<circle cx="${x}" cy="${-y}" r="${dot*.9}" fill="rgba(255,200,80,.9)"/>`;
+        s+=`<text x="${x+dot*1.8}" y="${-y}" font-family="Share Tech Mono,monospace"
+          font-size="${fs2*.75}px" fill="rgba(255,200,80,.7)">⊕MC</text>`;
+      }
+      const mcBaselineStr=S.mcRad>=1?(S.mcRad).toFixed(1)+' km':(S.mcRad*1000).toFixed(0)+' m';
+      s+=`<text x="${S.vdlC2.x}" y="${-S.vdlC2.y-S.mcRad-dot*3}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px"
+        fill="rgba(255,200,80,.55)">MULTI-CH · ${S.mcCount}× SkySense Multi · ${mcBaselineStr} spread · TRIANGULATION</text>`;
+    }
+
     // Mode label
     const modeLabel=S.aMode==='corridor'
-      ?`SKYSENSE CORRIDOR ${S.aWidth}° · ${S.aCount} SENSORS`
+      ?`SKYSENSE ZONE ${S.aWidth}° · ${S.aCount} SENSORS · ${Math.max(2,Math.ceil(Math.sqrt(S.aCount/3)))} ROWS`
       :`SKYSENSE 360° RING · ${S.aCount} SENSORS`;
     const coverageLabel=`${coveragePct.toFixed(1)}% COVERED · ${hasGaps?gapKm.toFixed(1)+'km GAPS':'NO GAPS'}`;
     const labelX=-me*.88, labelY=-S.aRing+fs*.45;
@@ -1207,21 +1333,25 @@ function render(){
     }
 
     // Advisory update
-    const warningTime = S.aRing/S.speed*60; // minutes from acoustic detection to asset
+    const warningTime = S.aRing/S.speed*60;
     const engWindow = (S.aRing-S.eRad)/S.speed*60;
     const aEl=document.getElementById('acousticAdvisory');
     if(aEl){
       const spacingCol=spacing<=4?'#ff8c00':(spacing<=8?'rgba(255,140,0,.6)':'rgba(255,68,68,.85)');
       const spacingStatus=spacing<=4?'✓ GAPLESS':spacing<=8?'△ SPARSE':'✗ LARGE GAPS';
+      const minThreeWarn=S.aCount<3?`<br><span style="color:rgba(255,68,68,.85)">⚠ MIN 3 SENSORS FOR TRAJECTORY — single detection = no track</span>`:'';
+      const mcBaseline=S.mcCount>=2?(S.mcRad*1000).toFixed(0)+' m baseline ✓':`<span style="color:rgba(255,68,68,.85)">⚠ MIN 2 FOR TRIANGULATION</span>`;
+      const mcWarn=S.mcRad<0.02?`<span style="color:rgba(255,68,68,.85)">⚠ &lt;20 m — below min baseline</span>`:mcBaseline;
       const modeNote=S.aMode==='corridor'
-        ?`<span style="color:var(--acoustic)">CORRIDOR MODE</span> — sensors dense along threat axis.<br>Effective early warning chain; gaps outside corridor.`
-        :`<span style="color:rgba(255,140,0,.6)">RING MODE</span> — uniform perimeter.<br><strong style="color:rgba(255,68,68,.8)">WARNING: only ${coveragePct.toFixed(1)}% covered at this spacing.</strong>`;
+        ?`<span style="color:var(--acoustic)">▼ CORRIDOR ${S.aWidth}°</span> — fill zone along threat axis`
+        :`<span style="color:rgba(255,140,0,.6)">○ RING</span> — perimeter (${coveragePct.toFixed(1)}% covered)`;
+      const mcRangeEst=1.0; // km — estimated detection radius (datasheet gives sensitivity, not range)
       aEl.innerHTML=
-        `${modeNote}<br>`+
-        `Sensor spacing: <span style="color:${spacingCol}">${spacing.toFixed(1)} km ${spacingStatus}</span><br>`+
-        `Detection radius: ${S.aRad} km/sensor → gapless at ≤${(2*S.aRad).toFixed(1)} km spacing<br>`+
-        `Warning time: <strong style="color:var(--acoustic)">${warningTime.toFixed(1)} min</strong> to asset · ${engWindow.toFixed(1)} min to engagement zone<br>`+
-        `<span style="color:var(--muted)">Role: passive early warning → cues radar → reduces active emission time</span>`;
+        `<span style="color:rgba(255,200,80,.85)">⊕ Multi-ch (SkySense Multi):</span> ${S.mcCount}× near C2 · ${mcWarn}<br>`+
+        `Role: <strong>inner-layer confirmation</strong> · est. ~${mcRangeEst} km range · backup if radar jammed<br>`+
+        `Works against all types incl. Shahed/Class II (Ivan, 11/06) · no global stats yet<br>`+
+        `<span style="color:var(--acoustic)">◉ Single-ch:</span> ${S.aCount} sensors · ${modeNote}${minThreeWarn}<br>`+
+        `Role: <strong>early warning</strong> · ${warningTime.toFixed(1)} min warning · spacing: <span style="color:${spacingCol}">${spacing.toFixed(1)} km ${spacingStatus}</span>`;
     }
   }
 
