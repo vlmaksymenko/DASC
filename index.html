@@ -221,6 +221,11 @@ input[type=range].red{accent-color:var(--threat);}
     </div>
 
     <div class="sidebar">
+      <!-- SETUP MODE TOGGLE -->
+      <div style="display:flex;gap:6px;padding:2px 0 6px;">
+        <button id="setupDemo" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid var(--dim);background:transparent;color:var(--muted);transition:all .2s;">⬡ DEMO<br><span style="font-size:8px;opacity:.7;font-weight:normal;">1 VDL vehicle</span></button>
+        <button id="setupProduction" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid #ffd700;background:rgba(255,215,0,.08);color:#ffd700;transition:all .2s;">▲ PRODUCTION<br><span style="font-size:8px;opacity:.7;font-weight:normal;">3 VDL vehicles</span></button>
+      </div>
 
       <!-- LAYER TOGGLES -->
       <details class="panel">
@@ -375,12 +380,12 @@ input[type=range].red{accent-color:var(--threat);}
             <input type="range" class="purple" id="tRad" min="0.5" max="8" step="0.5" value="1">
           </div>
           <div class="ctrl-row">
-            <div class="ctrl-label"><span><span data-i18n="lbl_i_speed">Interceptor speed</span></span><span class="val green" id="iSpeedVal">250 km/h</span></div>
-            <input type="range" class="green" id="iSpeed" min="100" max="700" step="10" value="250">
+            <div class="ctrl-label"><span><span data-i18n="lbl_i_speed">STRAYA speed</span></span><span class="val green" id="iSpeedVal">350 km/h</span></div>
+            <input type="range" class="green" id="iSpeed" min="100" max="350" step="10" value="350">
           </div>
           <!-- Interceptor type presets -->
           <div style="display:flex;gap:4px;margin-top:2px;">
-            <button id="iTypeProp" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">⚙ FP-5 PROP<br><span style="font-size:7px;opacity:.7">250 km/h</span></button>
+            <button id="iTypeProp" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);">⚙ FP-5 PROP<br><span style="font-size:7px;opacity:.7">350 km/h</span></button>
             <button id="iTypeJet" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);">🔥 FP-5 JET<br><span style="font-size:7px;opacity:.7">500 km/h</span></button>
           </div>
           <button class="panel-expand-btn" onclick="this.closest('.panel').classList.toggle('expanded');this.textContent=this.closest('.panel').classList.contains('expanded')?'↑ COLLAPSE':'↓ EXPAND'">↓ EXPAND</button>
@@ -609,15 +614,16 @@ const OPTIMAL_LCOUNT = optimalLauncherCount(1,'corridor',90,30); // 1 for corrid
 const OPTIMAL_BCOUNT = optimalBeaconCount(30);  // 8
 
 const S = {
+  setupMode:'production',
   aRad:1.5, aRing:45, aCount:12, aMode:'corridor', aWidth:60,
   mcCount:3, mcRad:0.2,
   rRad:15, rCount:OPTIMAL_RCOUNT, rMode:'corridor', rWidth:90,
   lCount:OPTIMAL_LCOUNT, lMode:'corridor', lWidth:90,
   bCount:OPTIMAL_BCOUNT,
-  eRad:30, tRad:1, speed:180, iSpeed:250,
+  eRad:30, tRad:1, speed:180, iSpeed:350,
   threatAz:0, simTargets:1,
   layers:{acoustic:true,radar:true,beacons:true,engagement:true,terminal:true,threat:true},
-  vdlC2:       {x:0,  y:-5},
+  vdlC2:       {x:0,  y:0},
   vdlRadars:   defaultCorridorPos(10, 30*0.55, 90, 0),   // pre-alloc 10, corridor facing N
   vdlLaunchers:defaultCorridorPos(6,  30*0.75, 90, 0),   // pre-alloc 6, corridor facing N
   vdlBeacons:  defaultBeaconPos(12, 30)                   // pre-alloc 12, optimal ring
@@ -893,9 +899,10 @@ bs('iSpeed','iSpeed',' km/h',false);
   const speedEl=document.getElementById('iSpeed');
   const speedValEl=document.getElementById('iSpeedVal');
   function setType(isProp){
-    const spd=isProp?250:500;
+    const spd=isProp?350:500;
     S.iSpeed=spd;
     if(speedEl) speedEl.value=spd;
+    if(speedEl) speedEl.max=isProp?350:700;
     if(speedValEl) speedValEl.textContent=spd+' km/h';
     const onStyle='flex:1;font-family:Share Tech Mono,monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--engagement);background:rgba(122,255,157,.10);color:var(--engagement);';
     const offStyle='flex:1;font-family:Share Tech Mono,monospace;font-size:8px;letter-spacing:.08em;text-transform:uppercase;padding:4px 3px;cursor:pointer;border-radius:2px;border:1px solid var(--dim);background:transparent;color:var(--muted);';
@@ -954,18 +961,21 @@ function onDown(e){
     drag={type:'c2',origX:S.vdlC2.x,origY:S.vdlC2.y,startX:pt.x,startY:pt.y};
     svgEl.classList.add('dragging'); return;
   }
-  for(let i=0;i<S.lCount;i++){
-    if(d2(pt.x,pt.y,S.vdlLaunchers[i].x,sy(S.vdlLaunchers[i].y))<hr*1.6){
-      e.preventDefault();
-      drag={type:'launch',idx:i,origX:S.vdlLaunchers[i].x,origY:S.vdlLaunchers[i].y,startX:pt.x,startY:pt.y};
-      svgEl.classList.add('dragging'); return;
+  // In demo mode radar and launcher are locked to C2 — not independently draggable
+  if(S.setupMode!=='demo'){
+    for(let i=0;i<S.lCount;i++){
+      if(d2(pt.x,pt.y,S.vdlLaunchers[i].x,sy(S.vdlLaunchers[i].y))<hr*1.6){
+        e.preventDefault();
+        drag={type:'launch',idx:i,origX:S.vdlLaunchers[i].x,origY:S.vdlLaunchers[i].y,startX:pt.x,startY:pt.y};
+        svgEl.classList.add('dragging'); return;
+      }
     }
-  }
-  for(let i=0;i<S.rCount;i++){
-    if(d2(pt.x,pt.y,S.vdlRadars[i].x,sy(S.vdlRadars[i].y))<hr*1.6){
-      e.preventDefault();
-      drag={type:'radar',idx:i,origX:S.vdlRadars[i].x,origY:S.vdlRadars[i].y,startX:pt.x,startY:pt.y};
-      svgEl.classList.add('dragging'); return;
+    for(let i=0;i<S.rCount;i++){
+      if(d2(pt.x,pt.y,S.vdlRadars[i].x,sy(S.vdlRadars[i].y))<hr*1.6){
+        e.preventDefault();
+        drag={type:'radar',idx:i,origX:S.vdlRadars[i].x,origY:S.vdlRadars[i].y,startX:pt.x,startY:pt.y};
+        svgEl.classList.add('dragging'); return;
+      }
     }
   }
   // check beacons
@@ -985,6 +995,11 @@ function onMove(e){
   const dx=pt.x-drag.startX, dy=pt.y-drag.startY;
   if(drag.type==='c2'){
     S.vdlC2.x=drag.origX+dx; S.vdlC2.y=drag.origY-dy;
+    // In demo mode, radar and launcher are locked to C2 — move with it
+    if(S.setupMode==='demo'){
+      S.vdlRadars[0].x=S.vdlC2.x; S.vdlRadars[0].y=S.vdlC2.y;
+      S.vdlLaunchers[0].x=S.vdlC2.x; S.vdlLaunchers[0].y=S.vdlC2.y;
+    }
   } else if(drag.type==='launch'){
     S.vdlLaunchers[drag.idx].x=drag.origX+dx;
     S.vdlLaunchers[drag.idx].y=drag.origY-dy;
@@ -1088,20 +1103,27 @@ function commLine(x1,y1,x2,y2,color,dash,sw){
 }
 
 // ── vehicle shape helper ──
+// In demo mode: smaller, no coord line, shorter label
+// In production: full label with 3 lines
 function vehicleShape(type,cx,cy,sz,color,label,sublabel,coordStr){
   let s='';
   const sw=_me*0.005;
+  const isDemo=S.setupMode==='demo';
+  const actualSz=isDemo?sz*0.75:sz;
   if(type==='triangle'){
-    s+=`<polygon points="${cx},${cy-sz*1.6} ${cx+sz*1.4},${cy+sz} ${cx-sz*1.4},${cy+sz}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+    s+=`<polygon points="${cx},${cy-actualSz*1.6} ${cx+actualSz*1.4},${cy+actualSz} ${cx-actualSz*1.4},${cy+actualSz}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
   } else if(type==='diamond'){
-    s+=`<polygon points="${cx},${cy-sz*1.8} ${cx+sz*1.5},${cy} ${cx},${cy+sz*1.8} ${cx-sz*1.5},${cy}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+    s+=`<polygon points="${cx},${cy-actualSz*1.8} ${cx+actualSz*1.5},${cy} ${cx},${cy+actualSz*1.8} ${cx-actualSz*1.5},${cy}" fill="${color}22" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
   } else {
-    s+=`<circle cx="${cx}" cy="${cy}" r="${sz*1.5}" fill="${color}18" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
+    s+=`<circle cx="${cx}" cy="${cy}" r="${actualSz*1.5}" fill="${color}18" stroke="${color}" stroke-width="${sw*1.8}" style="cursor:grab"/>`;
   }
-  s+=`<circle class="pulsef" cx="${cx}" cy="${cy}" r="${sz*0.55}" fill="${color}"/>`;
-  s+=`<text x="${cx+sz*2.2}" y="${cy-sz*0.3}" font-family="Share Tech Mono,monospace" font-size="${_me*0.027}px" fill="${color}" letter-spacing="0.05em">${label}</text>`;
-  s+=`<text x="${cx+sz*2.2}" y="${cy+_me*0.027*1.3}" font-family="Share Tech Mono,monospace" font-size="${_me*0.021}px" fill="${color}88" letter-spacing="0.04em">${sublabel}</text>`;
-  if(coordStr) s+=`<text x="${cx+sz*2.2}" y="${cy+_me*0.027*2.6}" font-family="Share Tech Mono,monospace" font-size="${_me*0.019}px" fill="${color}55">${coordStr}</text>`;
+  s+=`<circle class="pulsef" cx="${cx}" cy="${cy}" r="${actualSz*0.55}" fill="${color}"/>`;
+  const fs1=_me*0.027, fs2=_me*0.021, offset=actualSz*2.2;
+  s+=`<text x="${cx+offset}" y="${cy-actualSz*0.3}" font-family="Share Tech Mono,monospace" font-size="${fs1}px" fill="${color}" letter-spacing="0.05em">${label}</text>`;
+  if(!isDemo){
+    if(sublabel) s+=`<text x="${cx+offset}" y="${cy+fs1*1.3}" font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="${color}88" letter-spacing="0.04em">${sublabel}</text>`;
+    if(coordStr) s+=`<text x="${cx+offset}" y="${cy+fs1*2.6}" font-family="Share Tech Mono,monospace" font-size="${_me*0.019}px" fill="${color}55">${coordStr}</text>`;
+  }
   return s;
 }
 
@@ -1235,13 +1257,13 @@ function render(){
       ? Math.min(100, (S.aCount * 2*S.aRad / (2*S.aRing*Math.sin((S.aWidth/2)*Math.PI/180)*2)) * 100)
       : Math.min(100, (S.aCount * 2*S.aRad / (2*Math.PI*S.aRing)) * 100);
 
-    // Draw detection bubbles — colour by gap status
+    // Detection bubbles
     for(const [x,y] of apts){
       const bubbleCol=hasGaps?'rgba(255,140,0,.055)':'rgba(255,140,0,.12)';
       const strokeCol=hasGaps?'var(--acoustic)':'rgba(255,200,50,.9)';
       s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad}"
         fill="${bubbleCol}" stroke="${strokeCol}" stroke-width="${st*1.4}" opacity=".8"/>`;
-      s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,140,0,.18)',`${st*5} ${st*7}`,st*.8);
+      // No commLines to C2 — too many sensors = visual clutter
     }
 
     // Show gaps explicitly — red dashed lines between sensors where gaps exist
@@ -1302,16 +1324,25 @@ function render(){
         s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad*1.2}"
           fill="rgba(255,200,80,.05)" stroke="rgba(255,200,80,.55)"
           stroke-width="${st*1.6}" opacity=".85"/>`;
-        s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,200,80,.25)',`${st*4} ${st*5}`,st*.8);
+        if(S.setupMode!=='demo')
+          s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,200,80,.25)',`${st*4} ${st*5}`,st*.8);
         s+=`<circle cx="${x}" cy="${-y}" r="${dot*.9}" fill="rgba(255,200,80,.9)"/>`;
         s+=`<text x="${x+dot*1.8}" y="${-y}" font-family="Share Tech Mono,monospace"
           font-size="${fs2*.75}px" fill="rgba(255,200,80,.7)">⊕MC</text>`;
       }
       const mcBaselineStr=S.mcRad>=1?(S.mcRad).toFixed(1)+' km':(S.mcRad*1000).toFixed(0)+' m';
-      s+=`<text x="${S.vdlC2.x}" y="${-S.vdlC2.y-S.mcRad-dot*3}" text-anchor="middle"
-        font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px"
-        fill="rgba(255,200,80,.55)">MULTI-CH · ${S.mcCount}× SkySense Multi · ${mcBaselineStr} spread · TRIANGULATION</text>`;
-    }
+      const c2LabelX=S.vdlC2.x-dot*1.5;
+      const c2LabelY0=-S.vdlC2.y+dot*5.5;
+      s+=`<text x="${c2LabelX}" y="${c2LabelY0}" text-anchor="end"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+        fill="rgba(255,215,0,.5)">SkyMap · SkyGuard</text>`;
+      s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*1.3}" text-anchor="end"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+        fill="rgba(255,200,80,.6)">⊕ MULTI-CH · ${S.mcCount}× · ${mcBaselineStr}</text>`;
+      s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*2.6}" text-anchor="end"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+        fill="rgba(255,140,0,.5)">SkySense</text>`;
+    } // end if(S.mcCount>0)
 
     // Mode label
     const modeLabel=S.aMode==='corridor'
@@ -1371,25 +1402,22 @@ function render(){
       s+=`<path d="M 0,0 L ${x1},${y1} A ${R},${R} 0 ${largeArc},0 ${x2},${y2} Z"
         fill="rgba(0,212,255,.025)" stroke="rgba(0,212,255,.18)" stroke-width="${st}"
         stroke-dasharray="${st*4} ${st*3}"/>`;
-      s+=`<text x="${R*0.7*Math.cos(baseAngle)}" y="${-R*0.7*Math.sin(baseAngle)}"
-        text-anchor="middle" font-family="Share Tech Mono,monospace"
-        font-size="${fs2*.78}px" fill="rgba(0,212,255,.45)">RADAR ${S.rWidth}° CORRIDOR</text>`;
     }
 
     for(let i=0;i<S.rCount;i++){
       const rx=S.vdlRadars[i].x, rsy_=sy(S.vdlRadars[i].y);
+      // Coverage circle and arc always shown
       s+=`<circle cx="${rx}" cy="${rsy_}" r="${S.rRad}" fill="rgba(0,212,255,.03)" stroke="rgba(0,212,255,.12)" stroke-width="${st}" stroke-dasharray="${st*5} ${st*5}"/>`;
-      // forward arc faces threat direction
-      const perpR={x:-tv.y,y:tv.x};
-      const arcP1x=rx+perpR.x*S.rRad, arcP1y=rsy_-perpR.y*S.rRad;
-      const arcP2x=rx-perpR.x*S.rRad, arcP2y=rsy_+perpR.y*S.rRad;
-      s+=`<path d="M ${rx},${rsy_} L ${arcP1x},${arcP1y} A ${S.rRad},${S.rRad} 0 0,1 ${arcP2x},${arcP2y} Z"
+      s+=`<circle cx="${rx}" cy="${rsy_}" r="${S.rRad}"
         fill="rgba(0,212,255,.055)" stroke="var(--radar)" stroke-width="${st*1.5}" opacity=".8"/>`;
-      s+=commLine(rx,rsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(0,212,255,.6)',`${st*6} ${st*4}`,st*1.2);
-      s+=`<circle cx="${rx}" cy="${rsy_}" r="${dot*2.2}" fill="rgba(0,212,255,.08)" stroke="var(--radar)" stroke-width="${st*1.5}" style="cursor:grab"/>`;
-      s+=`<circle class="pulse" cx="${rx}" cy="${rsy_}" r="${dot*1.0}" fill="var(--radar)"/>`;
-      s+=`<text x="${rx+dot*2.5}" y="${rsy_-dot*1.5}" font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="var(--radar)">VDL-R${i+1}</text>`;
-      s+=`<text x="${rx+dot*2.5}" y="${rsy_+fs2*1.1}" font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="rgba(0,212,255,.5)">${S.vdlRadars[i].x.toFixed(1)}, ${S.vdlRadars[i].y.toFixed(1)} km</text>`;
+      // Individual vehicle marker + label only in production mode
+      if(S.setupMode!=='demo'){
+        s+=commLine(rx,rsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(0,212,255,.6)',`${st*6} ${st*4}`,st*1.2);
+        s+=`<circle cx="${rx}" cy="${rsy_}" r="${dot*2.2}" fill="rgba(0,212,255,.08)" stroke="var(--radar)" stroke-width="${st*1.5}" style="cursor:grab"/>`;
+        s+=`<circle class="pulse" cx="${rx}" cy="${rsy_}" r="${dot*1.0}" fill="var(--radar)"/>`;
+        s+=`<text x="${rx+dot*2.5}" y="${rsy_-dot*1.5}" font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="var(--radar)">VDL-R${i+1}</text>`;
+        s+=`<text x="${rx+dot*2.5}" y="${rsy_+fs2*1.1}" font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px" fill="rgba(0,212,255,.5)">${S.vdlRadars[i].x.toFixed(1)}, ${S.vdlRadars[i].y.toFixed(1)} km</text>`;
+      }
     }
   }
 
@@ -1433,9 +1461,6 @@ function render(){
     s+=`<path d="M 0,0 L ${x1},${y1} A ${R},${R} 0 ${largeArc},0 ${x2},${y2} Z"
       fill="rgba(122,255,157,.018)" stroke="rgba(122,255,157,.2)" stroke-width="${st}"
       stroke-dasharray="${st*4} ${st*3}"/>`;
-    s+=`<text x="${R*0.6*Math.cos(baseAngle)+dot*3}" y="${-R*0.6*Math.sin(baseAngle)}"
-      text-anchor="middle" font-family="Share Tech Mono,monospace"
-      font-size="${fs2*.78}px" fill="rgba(122,255,157,.4)">LAUNCH ${S.lWidth}° CORRIDOR</text>`;
   }
 
   // Sector arcs — coloured by TTI of owning launcher
@@ -1461,42 +1486,29 @@ function render(){
     const {path:pathCol, veh:vehCol}=ttiColour(ld.timeToIntercept, ld.feasible);
 
     if(S.layers.engagement){
-      // Interceptor flight path (dashed)
       s+=commLine(lx,lsy_,isx,isy_,pathCol,`${st*7} ${st*4}`,st*2);
-
-      // Target path from entry to intercept point (solid thinner — shows where
-      // target will have flown by the time the interceptor arrives)
-      const ex=ld.entry.x, ey=sy(ld.entry.y);
-      s+=`<line x1="${ex}" y1="${ey}" x2="${isx}" y2="${isy_}"
-        stroke="${pathCol.replace('.7','.35').replace('.6','.3')}"
-        stroke-width="${st*1.2}" stroke-dasharray="${st*4} ${st*3}"/>`;
-
-      // Target entry marker
-      s+=`<circle cx="${ex}" cy="${ey}" r="${dot*.7}"
-        fill="rgba(255,68,68,.6)" class="pulsef"/>`;
-
-      // Intercept point marker
-      s+=`<circle class="pulsef" cx="${isx}" cy="${isy_}" r="${dot*1.0}" fill="${pathCol}"/>`;
-      // Pursuit angle arc hint (small arc at launcher showing attack geometry)
-      if(ld.feasible){
+      // Intercept point — STRAYA FP-5 marker in magenta
+      s+=`<circle class="pulsef" cx="${isx}" cy="${isy_}" r="${dot*1.2}" fill="rgba(217,102,255,.9)"/>`;
+      s+=`<circle cx="${isx}" cy="${isy_}" r="${dot*2.2}" fill="none" stroke="rgba(217,102,255,.3)" stroke-width="${st*1.2}"/>`;
+      if(S.setupMode!=='demo'){
+        const ex=ld.entry.x, ey=sy(ld.entry.y);
+        s+=`<circle cx="${ex}" cy="${ey}" r="${dot*.7}" fill="rgba(255,68,68,.6)" class="pulsef"/>`;
+        s+=`<line x1="${ex}" y1="${ey}" x2="${isx}" y2="${isy_}"
+          stroke="${pathCol.replace('.7','.35').replace('.6','.3')}"
+          stroke-width="${st*1.2}" stroke-dasharray="${st*4} ${st*3}"/>`;
+      }
+      if(ld.feasible && S.setupMode!=='demo'){
         const ang=ld.pursuitAngle.toFixed(0);
         s+=`<text x="${lx+dot*2.5}" y="${lsy_+dot*1.5}"
           font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px" fill="${pathCol}">∠${ang}°</text>`;
       }
     }
-
-    // C2 datalink
-    s+=commLine(lx,lsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,215,0,.4)',`${st*8} ${st*4}`,st*1.0);
-
-    // Vehicle — label shows TTI prominently
-    const ttiLabel=ld.feasible
-      ?`TTI ${ld.timeToIntercept.toFixed(1)} min`
-      :`INFEASIBLE`;
-    const subLabel=ld.feasible
-      ?`${ld.flightDist.toFixed(1)} km · ∠${ld.pursuitAngle.toFixed(0)}°`
-      :`speed ratio ${(S.iSpeed/S.speed).toFixed(2)}`;
-    s+=vehicleShape('diamond',lx,lsy_,dot*1.2,vehCol,
-      `VDL-L${ld.i+1}`, ttiLabel, subLabel);
+    if(S.setupMode!=='demo') s+=commLine(lx,lsy_,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,215,0,.4)',`${st*8} ${st*4}`,st*1.0);
+    // Vehicle marker — only in production mode
+    if(S.setupMode!=='demo'){
+      const ttiLabel=ld.feasible?`TTI ${ld.timeToIntercept.toFixed(1)} min`:`INFEASIBLE`;
+      s+=vehicleShape('diamond',lx,lsy_,dot*1.2,vehCol,`VDL-L${ld.i+1} · Launcher`,ttiLabel,null);
+    }
   }
 
   // Intercept labels — show on all feasible launchers
@@ -1508,17 +1520,19 @@ function render(){
       if(shown.has(key)) continue;
       shown.add(key);
       const {path:pc}=ttiColour(ld.timeToIntercept,ld.feasible);
-      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)-dot}"
-        font-family="Share Tech Mono,monospace" font-size="${fs2*.82}px" fill="${pc}">INTERCEPT</text>`;
-      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)+fs2*.9}"
+      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)-dot*3.5}"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.72}px" fill="rgba(217,102,255,.6)">intercept point</text>`;
+      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)-dot*2}"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*.82}px" fill="${pc}">STRAYA (+Dremian)</text>`;
+      s+=`<text x="${ld.ipt.x+dot*2}" y="${sy(ld.ipt.y)+fs2*1.0}"
         font-family="Share Tech Mono,monospace" font-size="${fs2*.72}px" fill="${pc.replace('.7','.5').replace('.6','.45')}">TTI ${ld.timeToIntercept.toFixed(1)} min</text>`;
     }
-    // Speed ratio warning if interceptor slower than target
+    // Speed ratio warning
     if(S.iSpeed <= S.speed){
       s+=`<text x="0" y="${me*.5}" text-anchor="middle"
-        font-family="Share Tech Mono,monospace" font-size="${fs*.85}px" fill="rgba(255,68,68,.8)">⚠ INTERCEPTOR SLOWER THAN TARGET</text>`;
+        font-family="Share Tech Mono,monospace" font-size="${fs*.85}px" fill="rgba(255,68,68,.8)">⚠ STRAYA SLOWER THAN TARGET</text>`;
       s+=`<text x="0" y="${me*.5+fs*1.1}" text-anchor="middle"
-        font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="rgba(255,68,68,.55)">Pure tail-chase impossible — increase iSpeed or reduce target speed</text>`;
+        font-family="Share Tech Mono,monospace" font-size="${fs2}px" fill="rgba(255,68,68,.55)">Pure tail-chase impossible — increase interceptor speed or reduce target speed</text>`;
     }
   }
 
@@ -1526,7 +1540,6 @@ function render(){
   if(S.layers.terminal && closestIpt){
     const isx=closestIpt.x, isy_=sy(closestIpt.y);
     s+=`<circle cx="${isx}" cy="${isy_}" r="${S.tRad}" fill="rgba(217,102,255,.08)" stroke="var(--terminal)" stroke-width="${st*1.8}"/>`;
-    s+=`<text x="${isx}" y="${isy_-S.tRad-me*.015}" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="${fs2*.82}px" fill="rgba(217,102,255,.75)">DREMIAN · ${S.tRad} KM</text>`;
   }
 
   // ── SNS BEACONS — proper omnidirectional HDOP coverage visualisation ──
@@ -1669,7 +1682,50 @@ function render(){
 
   // ── C2 VEHICLE ──
   const c2x=S.vdlC2.x, c2sy_=sy(S.vdlC2.y);
-  s+=vehicleShape('triangle',c2x,c2sy_,dot*1.3,'#ffd700','VDL-1 · C2','SKYFORTRESS / SKYGUARD',`${S.vdlC2.x.toFixed(1)}, ${S.vdlC2.y.toFixed(1)} km`);
+
+  if(S.setupMode==='demo'){
+    // ── DEMO: single unified marker ──
+    const dSz=dot*2.0;
+    const dCol='#ffd700';
+    // Outer glow ring
+    s+=`<circle cx="${c2x}" cy="${c2sy_}" r="${dSz*2.8}"
+      fill="none" stroke="rgba(255,215,0,.12)" stroke-width="${st*2}"/>`;
+    // Hexagon body
+    const hex=Array.from({length:6},(_,i)=>{
+      const a=Math.PI/180*(60*i-90);
+      return `${c2x+dSz*1.8*Math.cos(a)},${c2sy_+dSz*1.8*Math.sin(a)}`;
+    }).join(' ');
+    s+=`<polygon points="${hex}" fill="rgba(255,215,0,.12)" stroke="${dCol}" stroke-width="${st*2}" style="cursor:grab"/>`;
+    // Centre dot
+    s+=`<circle class="pulsef" cx="${c2x}" cy="${c2sy_}" r="${dot*0.7}" fill="${dCol}"/>`;
+    // Role badges — small coloured dots with role letters around the hex
+    const roles=[
+      {label:'C2', color:'#ffd700', angle:-90},
+      {label:'R',  color:'var(--radar)', angle:30},
+      {label:'L',  color:'var(--engagement)', angle:150},
+    ];
+    for(const r of roles){
+      const ra=r.angle*Math.PI/180;
+      const bx=c2x+dSz*1.8*Math.cos(ra), by=c2sy_+dSz*1.8*Math.sin(ra);
+      s+=`<circle cx="${bx}" cy="${by}" r="${dot*0.9}" fill="${r.color}" opacity=".9"/>`;
+      s+=`<text x="${bx}" y="${by+dot*.35}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${dot*1.1}px"
+        fill="#000" font-weight="bold">${r.label}</text>`;
+    }
+    // Single clean label — positioned well above hex to avoid MC sensor text
+    s+=`<text x="${c2x}" y="${c2sy_-dSz*3.8}" text-anchor="middle"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*1.0}px"
+      fill="${dCol}" letter-spacing=".08em">VDL-1 DEMO</text>`;
+    // Distance from center (asset)
+    const demoDistFromCenter=Math.sqrt(S.vdlC2.x**2+S.vdlC2.y**2).toFixed(1);
+    s+=`<text x="${c2x+dSz*2.2}" y="${c2sy_+dSz*1.0}" text-anchor="start"
+      font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px"
+      fill="rgba(255,215,0,.45)">${demoDistFromCenter} km</text>`;
+
+  } else {
+    // ── PRODUCTION: standard C2 triangle ──
+    s+=vehicleShape('triangle',c2x,c2sy_,dot*1.3,'#ffd700','VDL-1 · C2',null,null);
+  }
 
   // scale bar
   const sbX=-me*.87, sbY=me*.88;
@@ -1849,8 +1905,66 @@ function updateTimeline(minTTI){
   }
 }
 
+// ── SETUP MODE TOGGLE ──
+function applySetupMode(mode){
+  S.setupMode = mode;
+  const dBtn=document.getElementById('setupDemo');
+  const pBtn=document.getElementById('setupProduction');
+  const onD='flex:1;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid #00d4ff;background:rgba(0,212,255,.1);color:#00d4ff;transition:all .2s;';
+  const offD='flex:1;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid var(--dim);background:transparent;color:var(--muted);transition:all .2s;';
+  const onP='flex:1;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid #ffd700;background:rgba(255,215,0,.08);color:#ffd700;transition:all .2s;';
+  const offP='flex:1;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid var(--dim);background:transparent;color:var(--muted);transition:all .2s;';
+
+  if(mode==='demo'){
+    if(dBtn) dBtn.style.cssText=onD;
+    if(pBtn) pBtn.style.cssText=offP;
+    // Demo: 1 vehicle, all systems co-located at C2
+    // Lock counts to 1, co-locate radar+launcher at C2
+    S.rCount=1; S.lCount=1;
+    S.vdlRadars[0]={x:S.vdlC2.x, y:S.vdlC2.y};
+    S.vdlLaunchers[0]={x:S.vdlC2.x, y:S.vdlC2.y};
+    // Update sliders
+    ['rCount','lCount'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.value=1;
+      const vEl=document.getElementById(id+'Val'); if(vEl) vEl.textContent=1;
+    });
+    rebuildRadarCards(); rebuildLaunchCards();
+  } else {
+    if(pBtn) pBtn.style.cssText=onP;
+    if(dBtn) dBtn.style.cssText=offD;
+    // Production: restore optimal counts and positions
+    const optR=optimalRadarCount(S.simTargets,S.rMode,S.rWidth);
+    const optL=optimalLauncherCount(S.simTargets,S.lMode,S.lWidth,S.eRad);
+    S.rCount=optR; S.lCount=optL;
+    const freshR=S.rMode==='corridor'
+      ?defaultCorridorPos(optR,S.eRad*0.55,S.rWidth,S.threatAz)
+      :defaultRadarPos(optR,S.eRad);
+    const freshL=S.lMode==='corridor'
+      ?defaultCorridorPos(optL,S.eRad*0.75,S.lWidth,S.threatAz)
+      :defaultLauncherPos(optL,S.eRad);
+    for(let i=0;i<optR;i++) S.vdlRadars[i]={...freshR[i]};
+    for(let i=0;i<optL;i++) S.vdlLaunchers[i]={...freshL[i]};
+    ['rCount','lCount'].forEach((id,idx)=>{
+      const val=idx===0?optR:optL;
+      const el=document.getElementById(id); if(el) el.value=val;
+      const vEl=document.getElementById(id+'Val'); if(vEl) vEl.textContent=val;
+    });
+    rebuildRadarCards(); rebuildLaunchCards();
+  }
+  render();
+}
+
+document.getElementById('setupDemo').addEventListener('click',()=>applySetupMode('demo'));
+document.getElementById('setupProduction').addEventListener('click',()=>applySetupMode('production'));
+
 rebuildRadarCards();
 rebuildLaunchCards();
+
+// ── INIT: reset all layers to optimal positions ──
+document.getElementById('resetRadars').click();
+document.getElementById('resetBeacons').click();
+document.getElementById('resetAcoustic').click();
+
 render();
 
 // ── LOCALISATION ──
