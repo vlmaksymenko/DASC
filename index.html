@@ -782,15 +782,45 @@ function makeToggle(corridorId, ringId, modeKey, widthKey, rowId, accentColor, a
       applyStyle(id);
       const row=document.getElementById(rowId);
       if(row) row.style.display=S[modeKey]==='corridor'?'flex':'none';
-      // Auto-update count to optimal for new mode
-      const optCount=modeKey==='rMode'
-        ?optimalRadarCount(S.simTargets, S[modeKey], S[widthKey])
-        :optimalLauncherCount(S.simTargets, S[modeKey], S[widthKey], S.eRad);
-      S[countKey]=optCount;
-      const cEl=document.getElementById(countElId); if(cEl) cEl.value=optCount;
-      const vEl=document.getElementById(countValElId); if(vEl) vEl.textContent=optCount;
-      if(rebuildFn) rebuildFn();
-      resetFn();
+
+      if(S.setupMode==='demo'){
+        if(S[modeKey]==='ring'){
+          // Demo ring: spread optimal count of vehicles on ring
+          const optRing=modeKey==='rMode'
+            ?optimalRadarCount(S.simTargets,'ring',S[widthKey])
+            :optimalLauncherCount(S.simTargets,'ring',S[widthKey],S.eRad);
+          const ringR=modeKey==='rMode'?S.eRad*0.55:S.eRad*0.75;
+          const f=modeKey==='rMode'?defaultRadarPos(optRing,S.eRad):defaultLauncherPos(optRing,S.eRad);
+          // Sync both radars and launchers to same ring positions
+          S.rCount=optRing; S.lCount=optRing;
+          for(let i=0;i<optRing;i++){ S.vdlRadars[i]={...f[i]}; S.vdlLaunchers[i]={...f[i]}; }
+          ['rCount','lCount'].forEach(id2=>{
+            const el2=document.getElementById(id2); if(el2) el2.value=optRing;
+            const vEl=document.getElementById(id2+'Val'); if(vEl) vEl.textContent=optRing;
+          });
+          rebuildRadarCards(); rebuildLaunchCards();
+        } else {
+          // Demo corridor: back to 1 vehicle at C2
+          S.rCount=1; S.lCount=1;
+          S.vdlRadars[0]={x:S.vdlC2.x, y:S.vdlC2.y};
+          S.vdlLaunchers[0]={x:S.vdlC2.x, y:S.vdlC2.y};
+          ['rCount','lCount'].forEach(id2=>{
+            const el2=document.getElementById(id2); if(el2) el2.value=1;
+            const vEl=document.getElementById(id2+'Val'); if(vEl) vEl.textContent=1;
+          });
+          rebuildRadarCards(); rebuildLaunchCards();
+        }
+      } else {
+        // Production: normal optimal count
+        const optCount=modeKey==='rMode'
+          ?optimalRadarCount(S.simTargets, S[modeKey], S[widthKey])
+          :optimalLauncherCount(S.simTargets, S[modeKey], S[widthKey], S.eRad);
+        S[countKey]=optCount;
+        const cEl=document.getElementById(countElId); if(cEl) cEl.value=optCount;
+        const vEl=document.getElementById(countValElId); if(vEl) vEl.textContent=optCount;
+        if(rebuildFn) rebuildFn();
+        resetFn();
+      }
       render();
     });
   });
@@ -955,25 +985,28 @@ svgEl.addEventListener('touchstart',e=>{const t=e.touches[0];onDown({clientX:t.c
 function onDown(e){
   const pt=svgPt(e.clientX,e.clientY);
   const hr=_me*0.035;
+  const inDemoRing=S.setupMode==='demo'&&(S.rMode==='ring'||S.lMode==='ring');
 
-  if(d2(pt.x,pt.y,S.vdlC2.x,sy(S.vdlC2.y))<hr*1.6){
+  // C2 drag target — suppress in demo ring mode (C2 is on each vehicle hex)
+  if(!inDemoRing && d2(pt.x,pt.y,S.vdlC2.x,sy(S.vdlC2.y))<hr*1.6){
     e.preventDefault();
     drag={type:'c2',origX:S.vdlC2.x,origY:S.vdlC2.y,startX:pt.x,startY:pt.y};
     svgEl.classList.add('dragging'); return;
   }
-  // In demo mode radar and launcher are locked to C2 — not independently draggable
-  if(S.setupMode!=='demo'){
-    for(let i=0;i<S.lCount;i++){
-      if(d2(pt.x,pt.y,S.vdlLaunchers[i].x,sy(S.vdlLaunchers[i].y))<hr*1.6){
-        e.preventDefault();
-        drag={type:'launch',idx:i,origX:S.vdlLaunchers[i].x,origY:S.vdlLaunchers[i].y,startX:pt.x,startY:pt.y};
-        svgEl.classList.add('dragging'); return;
-      }
-    }
+  // In demo corridor: locked to C2 — not draggable separately
+  // In demo ring or production: independently draggable
+  if(S.setupMode!=='demo' || inDemoRing){
     for(let i=0;i<S.rCount;i++){
       if(d2(pt.x,pt.y,S.vdlRadars[i].x,sy(S.vdlRadars[i].y))<hr*1.6){
         e.preventDefault();
         drag={type:'radar',idx:i,origX:S.vdlRadars[i].x,origY:S.vdlRadars[i].y,startX:pt.x,startY:pt.y};
+        svgEl.classList.add('dragging'); return;
+      }
+    }
+    for(let i=0;i<S.lCount;i++){
+      if(d2(pt.x,pt.y,S.vdlLaunchers[i].x,sy(S.vdlLaunchers[i].y))<hr*1.6){
+        e.preventDefault();
+        drag={type:'launch',idx:i,origX:S.vdlLaunchers[i].x,origY:S.vdlLaunchers[i].y,startX:pt.x,startY:pt.y};
         svgEl.classList.add('dragging'); return;
       }
     }
@@ -995,8 +1028,8 @@ function onMove(e){
   const dx=pt.x-drag.startX, dy=pt.y-drag.startY;
   if(drag.type==='c2'){
     S.vdlC2.x=drag.origX+dx; S.vdlC2.y=drag.origY-dy;
-    // In demo mode, radar and launcher are locked to C2 — move with it
-    if(S.setupMode==='demo'){
+    // In demo corridor mode only: radar+launcher follow C2
+    if(S.setupMode==='demo' && S.rMode!=='ring' && S.lMode!=='ring'){
       S.vdlRadars[0].x=S.vdlC2.x; S.vdlRadars[0].y=S.vdlC2.y;
       S.vdlLaunchers[0].x=S.vdlC2.x; S.vdlLaunchers[0].y=S.vdlC2.y;
     }
@@ -1006,6 +1039,11 @@ function onMove(e){
   } else if(drag.type==='radar'){
     S.vdlRadars[drag.idx].x=drag.origX+dx;
     S.vdlRadars[drag.idx].y=drag.origY-dy;
+    // In demo ring mode: launcher co-located with radar — move together
+    if(S.setupMode==='demo'&&(S.rMode==='ring'||S.lMode==='ring')&&drag.idx<S.lCount){
+      S.vdlLaunchers[drag.idx].x=S.vdlRadars[drag.idx].x;
+      S.vdlLaunchers[drag.idx].y=S.vdlRadars[drag.idx].y;
+    }
   } else if(drag.type==='beacon'){
     S.vdlBeacons[drag.idx].x=drag.origX+dx;
     S.vdlBeacons[drag.idx].y=drag.origY-dy;
@@ -1216,9 +1254,21 @@ function render(){
         }
       }
     } else {
-      for(let i=0;i<S.aCount;i++){
-        const a=(2*Math.PI*i/S.aCount);
-        apts.push([S.aRing*Math.cos(a), S.aRing*Math.sin(a)]);
+      // Full ring — 3 concentric rings (rows) for trajectory resolution
+      // same principle as zone fill: multiple depths give trajectory, not just detections
+      const rows=Math.max(2,Math.ceil(Math.sqrt(S.aCount/3)));
+      const cols=Math.ceil(S.aCount/rows);
+      const depthSpread=S.aRing*0.18; // radial spread between rows
+      let placed=0;
+      for(let row=0;row<rows&&placed<S.aCount;row++){
+        const depthOffset=row/(Math.max(rows-1,1))*depthSpread - depthSpread/2;
+        const rowR=S.aRing+depthOffset;
+        const rowCount=Math.min(cols, S.aCount-placed);
+        for(let col=0;col<rowCount;col++){
+          const a=(2*Math.PI*col/rowCount) + (row%2===1?Math.PI/rowCount:0); // stagger odd rows
+          apts.push([rowR*Math.cos(a), rowR*Math.sin(a)]);
+          placed++;
+        }
       }
     }
 
@@ -1299,55 +1349,59 @@ function render(){
     // ── MULTI-CHANNEL SENSORS — near C2, full triangulation ──
     // Placed in a small cluster around C2 position at mcRad spread
     if(S.mcCount>0){
-      const mcPts=[];
-      for(let i=0;i<S.mcCount;i++){
-        const a=(2*Math.PI*i/S.mcCount)-Math.PI/2;
-        mcPts.push([
-          S.vdlC2.x + S.mcRad*Math.cos(a),
-          S.vdlC2.y + S.mcRad*Math.sin(a)
-        ]);
-      }
-      // Connection lines between multi-channel sensors (triangulation mesh)
-      for(let i=0;i<mcPts.length;i++){
-        for(let j=i+1;j<mcPts.length;j++){
+      const inDemoRingMC=S.setupMode==='demo'&&(S.rMode==='ring'||S.lMode==='ring');
+      // In ring demo: one cluster per vehicle; otherwise cluster at C2
+      const centres=inDemoRingMC
+        ? S.vdlRadars.slice(0,S.rCount).map(r=>({x:r.x,y:r.y}))
+        : [{x:S.vdlC2.x,y:S.vdlC2.y}];
+
+      for(const ctr of centres){
+        const mcPts=[];
+        for(let i=0;i<S.mcCount;i++){
+          const a=(2*Math.PI*i/S.mcCount)-Math.PI/2;
+          mcPts.push([ctr.x+S.mcRad*Math.cos(a), ctr.y+S.mcRad*Math.sin(a)]);
+        }
+        for(let i=0;i<mcPts.length;i++) for(let j=i+1;j<mcPts.length;j++){
           s+=`<line x1="${mcPts[i][0]}" y1="${-mcPts[i][1]}"
             x2="${mcPts[j][0]}" y2="${-mcPts[j][1]}"
             stroke="rgba(255,200,80,.18)" stroke-width="${st}" stroke-dasharray="${st*3} ${st*3}"/>`;
         }
+        for(const [x,y] of mcPts){
+          s+=`<circle cx="${x}" cy="${-y}" r="1.0"
+            fill="rgba(255,200,80,.025)" stroke="rgba(255,200,80,.15)"
+            stroke-width="${st}" stroke-dasharray="${st*3} ${st*4}"/>`;
+          s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad*1.2}"
+            fill="rgba(255,200,80,.05)" stroke="rgba(255,200,80,.55)"
+            stroke-width="${st*1.6}" opacity=".85"/>`;
+          if(S.setupMode!=='demo')
+            s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,200,80,.25)',`${st*4} ${st*5}`,st*.8);
+          s+=`<circle cx="${x}" cy="${-y}" r="${dot*.9}" fill="rgba(255,200,80,.9)"/>`;
+          s+=`<text x="${x+dot*1.8}" y="${-y}" font-family="Share Tech Mono,monospace"
+            font-size="${fs2*.75}px" fill="rgba(255,200,80,.7)">⊕MC</text>`;
+        }
       }
-      // Detection bubbles — slightly larger, gold colour, with estimated 1km range ring
-      for(const [x,y] of mcPts){
-        // Estimated detection range ring (~1 km, faint)
-        s+=`<circle cx="${x}" cy="${-y}" r="1.0"
-          fill="rgba(255,200,80,.025)" stroke="rgba(255,200,80,.15)"
-          stroke-width="${st}" stroke-dasharray="${st*3} ${st*4}"/>`;
-        s+=`<circle cx="${x}" cy="${-y}" r="${S.aRad*1.2}"
-          fill="rgba(255,200,80,.05)" stroke="rgba(255,200,80,.55)"
-          stroke-width="${st*1.6}" opacity=".85"/>`;
-        if(S.setupMode!=='demo')
-          s+=commLine(x,-y,S.vdlC2.x,sy(S.vdlC2.y),'rgba(255,200,80,.25)',`${st*4} ${st*5}`,st*.8);
-        s+=`<circle cx="${x}" cy="${-y}" r="${dot*.9}" fill="rgba(255,200,80,.9)"/>`;
-        s+=`<text x="${x+dot*1.8}" y="${-y}" font-family="Share Tech Mono,monospace"
-          font-size="${fs2*.75}px" fill="rgba(255,200,80,.7)">⊕MC</text>`;
+
+      // Labels — only for single cluster (corridor/production), not ring (too cluttered)
+      if(!inDemoRingMC){
+        const mcBaselineStr=S.mcRad>=1?(S.mcRad).toFixed(1)+' km':(S.mcRad*1000).toFixed(0)+' m';
+        const c2LabelX=S.vdlC2.x-dot*1.5;
+        const c2LabelY0=-S.vdlC2.y+dot*5.5;
+        s+=`<text x="${c2LabelX}" y="${c2LabelY0}" text-anchor="end"
+          font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+          fill="rgba(255,215,0,.5)">SkyMap · SkyGuard</text>`;
+        s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*1.3}" text-anchor="end"
+          font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+          fill="rgba(255,200,80,.6)">⊕ MULTI-CH · ${S.mcCount}× · ${mcBaselineStr}</text>`;
+        s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*2.6}" text-anchor="end"
+          font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
+          fill="rgba(255,140,0,.5)">SkySense</text>`;
       }
-      const mcBaselineStr=S.mcRad>=1?(S.mcRad).toFixed(1)+' km':(S.mcRad*1000).toFixed(0)+' m';
-      const c2LabelX=S.vdlC2.x-dot*1.5;
-      const c2LabelY0=-S.vdlC2.y+dot*5.5;
-      s+=`<text x="${c2LabelX}" y="${c2LabelY0}" text-anchor="end"
-        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
-        fill="rgba(255,215,0,.5)">SkyMap · SkyGuard</text>`;
-      s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*1.3}" text-anchor="end"
-        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
-        fill="rgba(255,200,80,.6)">⊕ MULTI-CH · ${S.mcCount}× · ${mcBaselineStr}</text>`;
-      s+=`<text x="${c2LabelX}" y="${c2LabelY0+fs2*2.6}" text-anchor="end"
-        font-family="Share Tech Mono,monospace" font-size="${fs2*.75}px"
-        fill="rgba(255,140,0,.5)">SkySense</text>`;
     } // end if(S.mcCount>0)
 
     // Mode label
     const modeLabel=S.aMode==='corridor'
       ?`SKYSENSE ZONE ${S.aWidth}° · ${S.aCount} SENSORS · ${Math.max(2,Math.ceil(Math.sqrt(S.aCount/3)))} ROWS`
-      :`SKYSENSE 360° RING · ${S.aCount} SENSORS`;
+      :`SKYSENSE 360° RING · ${S.aCount} SENSORS · ${Math.max(2,Math.ceil(Math.sqrt(S.aCount/3)))} ROWS`;
     const coverageLabel=`${coveragePct.toFixed(1)}% COVERED · ${hasGaps?gapKm.toFixed(1)+'km GAPS':'NO GAPS'}`;
     const labelX=-me*.88, labelY=-S.aRing+fs*.45;
     s+=`<text x="${labelX}" y="${labelY}" font-family="Share Tech Mono,monospace"
@@ -1684,49 +1738,59 @@ function render(){
   const c2x=S.vdlC2.x, c2sy_=sy(S.vdlC2.y);
 
   if(S.setupMode==='demo'){
-    // ── DEMO: single unified marker ──
     const dSz=dot*2.0;
     const dCol='#ffd700';
-    // Outer glow ring
-    s+=`<circle cx="${c2x}" cy="${c2sy_}" r="${dSz*2.8}"
-      fill="none" stroke="rgba(255,215,0,.12)" stroke-width="${st*2}"/>`;
-    // Hexagon body
-    const hex=Array.from({length:6},(_,i)=>{
-      const a=Math.PI/180*(60*i-90);
-      return `${c2x+dSz*1.8*Math.cos(a)},${c2sy_+dSz*1.8*Math.sin(a)}`;
-    }).join(' ');
-    s+=`<polygon points="${hex}" fill="rgba(255,215,0,.12)" stroke="${dCol}" stroke-width="${st*2}" style="cursor:grab"/>`;
-    // Centre dot
-    s+=`<circle class="pulsef" cx="${c2x}" cy="${c2sy_}" r="${dot*0.7}" fill="${dCol}"/>`;
-    // Role badges — small coloured dots with role letters around the hex
-    const roles=[
-      {label:'C2', color:'#ffd700', angle:-90},
-      {label:'R',  color:'var(--radar)', angle:30},
-      {label:'L',  color:'var(--engagement)', angle:150},
-    ];
-    for(const r of roles){
-      const ra=r.angle*Math.PI/180;
-      const bx=c2x+dSz*1.8*Math.cos(ra), by=c2sy_+dSz*1.8*Math.sin(ra);
-      s+=`<circle cx="${bx}" cy="${by}" r="${dot*0.9}" fill="${r.color}" opacity=".9"/>`;
-      s+=`<text x="${bx}" y="${by+dot*.35}" text-anchor="middle"
-        font-family="Share Tech Mono,monospace" font-size="${dot*1.1}px"
-        fill="#000" font-weight="bold">${r.label}</text>`;
+    const inDemoRing=S.rMode==='ring'||S.lMode==='ring';
+
+    // Helper: draw one demo hex at position (hx, hy) with given index
+    function drawDemoHex(hx, hy, label, distKm){
+      s+=`<circle cx="${hx}" cy="${hy}" r="${dSz*2.8}"
+        fill="none" stroke="rgba(255,215,0,.12)" stroke-width="${st*2}"/>`;
+      const hexPts=Array.from({length:6},(_,i)=>{
+        const a=Math.PI/180*(60*i-90);
+        return `${hx+dSz*1.8*Math.cos(a)},${hy+dSz*1.8*Math.sin(a)}`;
+      }).join(' ');
+      s+=`<polygon points="${hexPts}" fill="rgba(255,215,0,.12)" stroke="${dCol}" stroke-width="${st*2}" style="cursor:grab"/>`;
+      s+=`<circle class="pulsef" cx="${hx}" cy="${hy}" r="${dot*0.7}" fill="${dCol}"/>`;
+      const roles=[
+        {label:'C2',color:'#ffd700',angle:-90},
+        {label:'R', color:'var(--radar)',angle:30},
+        {label:'L', color:'var(--engagement)',angle:150},
+      ];
+      for(const r of roles){
+        const ra=r.angle*Math.PI/180;
+        const bx=hx+dSz*1.8*Math.cos(ra), by=hy+dSz*1.8*Math.sin(ra);
+        s+=`<circle cx="${bx}" cy="${by}" r="${dot*0.9}" fill="${r.color}" opacity=".9"/>`;
+        s+=`<text x="${bx}" y="${by+dot*.35}" text-anchor="middle"
+          font-family="Share Tech Mono,monospace" font-size="${dot*1.1}px"
+          fill="#000" font-weight="bold">${r.label}</text>`;
+      }
+      s+=`<text x="${hx}" y="${hy-dSz*3.8}" text-anchor="middle"
+        font-family="Share Tech Mono,monospace" font-size="${fs2*1.0}px"
+        fill="${dCol}" letter-spacing=".08em">${label}</text>`;
+      if(distKm!==null)
+        s+=`<text x="${hx+dSz*2.2}" y="${hy+dSz*1.0}" text-anchor="start"
+          font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px"
+          fill="rgba(255,215,0,.45)">${distKm} km</text>`;
     }
-    // Single clean label — positioned well above hex to avoid MC sensor text
-    s+=`<text x="${c2x}" y="${c2sy_-dSz*3.8}" text-anchor="middle"
-      font-family="Share Tech Mono,monospace" font-size="${fs2*1.0}px"
-      fill="${dCol}" letter-spacing=".08em">VDL-1 DEMO</text>`;
-    // Distance from center (asset)
-    const demoDistFromCenter=Math.sqrt(S.vdlC2.x**2+S.vdlC2.y**2).toFixed(1);
-    s+=`<text x="${c2x+dSz*2.2}" y="${c2sy_+dSz*1.0}" text-anchor="start"
-      font-family="Share Tech Mono,monospace" font-size="${fs2*.78}px"
-      fill="rgba(255,215,0,.45)">${demoDistFromCenter} km</text>`;
+
+    if(!inDemoRing){
+      // Corridor: single hex at C2
+      const dist=Math.sqrt(S.vdlC2.x**2+S.vdlC2.y**2).toFixed(1);
+      drawDemoHex(c2x, c2sy_, 'VDL-1 DEMO', dist);
+    } else {
+      // Ring: one hex per radar position (radar and launcher are co-located)
+      for(let i=0;i<S.rCount;i++){
+        const hx=S.vdlRadars[i].x, hy=sy(S.vdlRadars[i].y);
+        const dist=Math.sqrt(S.vdlRadars[i].x**2+S.vdlRadars[i].y**2).toFixed(1);
+        drawDemoHex(hx, hy, `VDL-${i+1} DEMO`, dist);
+      }
+    }
 
   } else {
     // ── PRODUCTION: standard C2 triangle ──
     s+=vehicleShape('triangle',c2x,c2sy_,dot*1.3,'#ffd700','VDL-1 · C2',null,null);
   }
-
   // scale bar
   const sbX=-me*.87, sbY=me*.88;
   s+=`<line x1="${sbX}" y1="${sbY}" x2="${sbX+gs}" y2="${sbY}" stroke="var(--muted)" stroke-width="${st*2}"/>`;
