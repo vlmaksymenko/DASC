@@ -223,8 +223,8 @@ input[type=range].red{accent-color:var(--threat);}
     <div class="sidebar">
       <!-- SETUP MODE TOGGLE -->
       <div style="display:flex;gap:6px;padding:2px 0 6px;">
-        <button id="setupDemo" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid var(--dim);background:transparent;color:var(--muted);transition:all .2s;">⬡ DEMO<br><span style="font-size:8px;opacity:.7;font-weight:normal;">1 VDL vehicle</span></button>
-        <button id="setupProduction" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid #ffd700;background:rgba(255,215,0,.08);color:#ffd700;transition:all .2s;">▲ PRODUCTION<br><span style="font-size:8px;opacity:.7;font-weight:normal;">3 VDL vehicles</span></button>
+        <button id="setupDemo" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid #00d4ff;background:rgba(0,212,255,.1);color:#00d4ff;transition:all .2s;">⬡ DEMO<br><span style="font-size:8px;opacity:.7;font-weight:normal;">1 VDL vehicle</span></button>
+        <button id="setupProduction" style="flex:1;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;cursor:pointer;border-radius:3px;border:1px solid var(--dim);background:transparent;color:var(--muted);transition:all .2s;">▲ PRODUCTION<br><span style="font-size:8px;opacity:.7;font-weight:normal;">3 VDL vehicles</span></button>
       </div>
 
       <!-- LAYER TOGGLES -->
@@ -614,7 +614,7 @@ const OPTIMAL_LCOUNT = optimalLauncherCount(1,'corridor',90,30); // 1 for corrid
 const OPTIMAL_BCOUNT = optimalBeaconCount(30);  // 8
 
 const S = {
-  setupMode:'production',
+  setupMode:'demo',
   aRad:1.5, aRing:45, aCount:12, aMode:'corridor', aWidth:60,
   mcCount:3, mcRad:0.2,
   rRad:15, rCount:OPTIMAL_RCOUNT, rMode:'corridor', rWidth:90,
@@ -2029,7 +2029,7 @@ document.getElementById('resetRadars').click();
 document.getElementById('resetBeacons').click();
 document.getElementById('resetAcoustic').click();
 
-render();
+applySetupMode('demo');
 
 // ── LOCALISATION ──
 const LANG = {
